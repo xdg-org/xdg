@@ -71,10 +71,16 @@ endif()
 # Omega_h backend
 #===============================================================================
 if (XDG_ENABLE_OMEGA_H)
-  message(STATUS "OMEGA_H_INSTALL_PATH=$ENV{OMEGA_H_INSTALL_PATH}")
-  find_package(Omega_h REQUIRED HINTS "$ENV{OMEGA_H_INSTALL_PATH}/lib/cmake/Omega_h")
+  if (NOT OMEGA_H_INSTALL_PATH)
+    set(OMEGA_H_INSTALL_PATH "$ENV{OMEGA_H_INSTALL_PATH}")
+  endif()
+  message(STATUS "OMEGA_H_INSTALL_PATH=${OMEGA_H_INSTALL_PATH}")
+  find_package(Omega_h REQUIRED HINTS "${OMEGA_H_INSTALL_PATH}/lib/cmake/Omega_h")
 endif()
 
+#===============================================================================
+# Embree
+#===============================================================================
 if (XDG_ENABLE_EMBREE)
   # find Embree for CPU ray tracing
 
@@ -193,7 +199,6 @@ if (XDG_BUILD_TESTS)
   message(STATUS "Using Catch2 ${Catch2_VERSION} at ${Catch2_DIR}")
 endif()
 
-
 # fmt
 if (NOT fmt_FOUND)
   set(FMT_INSTALL OFF CACHE BOOL "Generate the fmt install target")
@@ -210,13 +215,13 @@ if(XDG_BUILD_TOOLS)
   add_subdirectory(${CMAKE_SOURCE_DIR}/vendor/indicators)
 endif()
 
-
 # Ensure at least one mesh backend is enabled
 if (NOT XDG_ENABLE_MOAB AND NOT XDG_ENABLE_LIBMESH AND NOT XDG_ENABLE_OMEGA_H)
   message(FATAL_ERROR
     "No mesh backend enabled. Enable at least one of:\n"
     "  -DXDG_ENABLE_MOAB=ON\n"
-    "  -DXDG_ENABLE_LIBMESH=ON")
+    "  -DXDG_ENABLE_LIBMESH=ON"
+    "  -DXDG_ENABLE_OMEGA_H=ON")
 endif()
 
 # Ensure at least one ray tracing backend is enabled
