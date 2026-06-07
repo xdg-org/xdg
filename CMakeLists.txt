@@ -67,7 +67,6 @@ if (NOT MOAB_USE_HDF5)
 endif()
 endif()
 
-
 #===============================================================================
 # Omega_h backend
 #===============================================================================
@@ -75,7 +74,6 @@ if (XDG_ENABLE_OMEGA_H)
   message(STATUS "OMEGA_H_INSTALL_PATH=$ENV{OMEGA_H_INSTALL_PATH}")
   find_package(Omega_h REQUIRED HINTS "$ENV{OMEGA_H_INSTALL_PATH}/lib/cmake/Omega_h")
 endif()
-
 
 if (XDG_ENABLE_EMBREE)
   # find Embree for CPU ray tracing
@@ -214,7 +212,7 @@ endif()
 
 
 # Ensure at least one mesh backend is enabled
-if (NOT XDG_ENABLE_MOAB AND NOT XDG_ENABLE_LIBMESH)
+if (NOT XDG_ENABLE_MOAB AND NOT XDG_ENABLE_LIBMESH AND NOT XDG_ENABLE_OMEGA_H)
   message(FATAL_ERROR
     "No mesh backend enabled. Enable at least one of:\n"
     "  -DXDG_ENABLE_MOAB=ON\n"
@@ -308,6 +306,12 @@ src/moab/direct_access.cpp
 src/moab/metadata.cpp
 )
 endif()
+
+if (XDG_ENABLE_OMEGA_H)
+  list(APPEND xdg_sources
+  src/omega_h/mesh_manager.cpp
+  )
+endif ()
 
 #===============================================================================
 # RPATH information (from OpenMC)
@@ -411,6 +415,12 @@ if (XDG_ENABLE_EMBREE)
   target_compile_definitions(xdg PUBLIC XDG_ENABLE_EMBREE)
 endif()
 
+
+if (XDG_ENABLE_OMEGA_H)
+  target_compile_definitions(xdg PUBLIC XDG_ENABLE_OMEGA_H)
+endif()
+
+
 if (XDG_ENABLE_GPRT)
   target_compile_definitions(xdg PUBLIC XDG_ENABLE_GPRT)
   target_link_options(xdg PRIVATE -Wl,--unresolved-symbols=ignore-in-shared-libs)
@@ -455,6 +465,11 @@ endif()
 if(XDG_ENABLE_LIBMESH)
   target_link_libraries(xdg PRIVATE PkgConfig::LIBMESH)
 endif()
+
+if(XDG_ENABLE_OMEGA_H)
+  target_link_libraries(xdg PRIVATE Omega_h::omega_h)
+endif()
+
 
 # this provides the ability to link MPI when needed for compatibility with other
 # libraries (e.g., libMesh)
