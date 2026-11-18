@@ -183,8 +183,9 @@ XDG::segments(const Position& start,
     r += u * segment_distance;
     remaining_distance -= segment_distance; // decrement by distance traveled by walk_elements
 
-    // Clear the exclude_primitives vector for the next ray_fire call only if we have advanced the track
-    // this should stop an infinite loop occurring where ray_fire returns the same surface hit over and over again
+    // Clear the exclude_primitives vector for the next ray_fire call only if we have 
+    // advanced the track. This should stop an infinite loop occurring where ray_fire 
+    // returns the same surface hit over and over again.
     if (segment_distance > 0.0) {
       hit_primitives.clear();
     }
