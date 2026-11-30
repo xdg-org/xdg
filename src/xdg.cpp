@@ -149,7 +149,7 @@ XDG::segments(const Position& start,
   Position r = start;
   Direction u = end - start;
   double remaining_distance = u.length();
-  u.normalize();
+  u.normalize(remaining_distance);
 
   MeshID current_element = ray_tracing_interface()->find_element(r);
   std::vector<std::pair<MeshID, double>> segments;
@@ -162,9 +162,9 @@ XDG::segments(const Position& start,
       auto [entry_hit_distance, entry_hit_surface] = ray_fire(ipc, r, u, remaining_distance, HitOrientation::EXITING, &hit_primitives);
       if (entry_hit_surface == ID_NONE) break;
 
-      r += u * entry_hit_distance;
       remaining_distance -= entry_hit_distance;
       if (remaining_distance <= 0.0) break;
+      r += u * entry_hit_distance;
 
       // Cross over to the element on the other side of the hit face using adjacencies
       current_element = mesh_manager()->get_boundary_face_element(hit_primitives.back());
