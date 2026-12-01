@@ -1,4 +1,3 @@
-#include <algorithm>
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
@@ -43,11 +42,6 @@ int main(int argc, char** argv)
   args.add_argument("-s", "--seed")
     .default_value<std::uint32_t>(12345)
     .help("Seed for random ray generation")
-    .scan<'u', std::uint32_t>();
-
-  args.add_argument("--warmup-rays")
-    .default_value<std::uint32_t>(100'000)
-    .help("Number of rays in an untimed warm-up launch; zero disables warm-up")
     .scan<'u', std::uint32_t>();
 
   args.add_argument("--trace-repetitions")
@@ -129,8 +123,6 @@ int main(int argc, char** argv)
   const std::string model_filename = args.get<std::string>("filename");
   const std::string model_name = std::filesystem::path(model_filename).filename().string();
   const std::size_t num_rays = args.get<std::uint32_t>("--num-rays");
-  const std::size_t requested_warmup_rays =
-    args.get<std::uint32_t>("--warmup-rays");
   const std::uint32_t trace_repetitions =
     args.get<std::uint32_t>("--trace-repetitions");
   const std::uint32_t seed = args.get<std::uint32_t>("--seed");
@@ -197,7 +189,6 @@ int main(int argc, char** argv)
   std::size_t num_hits = 0;
   if (num_rays < 1) fatal_error("Number of rays must be greater than 0");
   if (trace_repetitions < 1) fatal_error("Number of trace repetitions must be greater than 0");  
-  const std::size_t warmup_rays = std::min(num_rays, requested_warmup_rays);
   const std::uint64_t total_ray_queries = static_cast<std::uint64_t>(num_rays) * trace_repetitions;
 
   // Generate one host-side ray workload. Timed repetitions replay this batch
@@ -238,15 +229,6 @@ int main(int argc, char** argv)
   if (rt_lib == RTLibrary::EMBREE) {
     rt_label += " (" + std::to_string(XDGConfig::config().n_threads()) + " CPU threads)";
 
-    // Equivalent CPU warmup since we do so with the GPU backends
-    #pragma omp parallel for schedule(runtime)
-    for (std::size_t i = 0; i < warmup_rays; ++i) {
-      const auto& ray_hit = ray_hits[i];
-      const Position ray_origin = {ray_hit.origin[0], ray_hit.origin[1], ray_hit.origin[2]};
-      const Direction ray_direction = {ray_hit.direction[0], ray_hit.direction[1], ray_hit.direction[2]};
-      xdg->ray_fire(volume, ray_origin, ray_direction);
-    }
-
     trace_timer.start();
     for (std::uint32_t n = 0; n < trace_repetitions; ++n) {
       #pragma omp parallel for schedule(runtime)
@@ -274,13 +256,6 @@ int main(int argc, char** argv)
     upload_timer.start();
     xdg->upload_ray_hits(device_ray_hits, ray_hits.data());
     upload_timer.stop();
-
-    // Warm up ray fire to catch any initial first time setup costs incurred by the GPU backend
-    if (warmup_rays > 0) {
-      XDGRayHitBuffer warmup_buffer = device_ray_hits;
-      warmup_buffer.count = warmup_rays;
-      xdg->ray_fire_batch(warmup_buffer);
-    }
 
     trace_timer.start();
     for (std::uint32_t n = 0; n < trace_repetitions; ++n) {
@@ -333,7 +308,6 @@ int main(int argc, char** argv)
     "volume",
     "num_faces",
     "num_rays",
-    "warmup_rays",
     "trace_repetitions",
     "total_ray_queries",
     "num_hits",
@@ -365,7 +339,6 @@ int main(int argc, char** argv)
     fmt::format("{}", volume),
     fmt::format("{}", num_faces),
     fmt::format("{}", num_rays),
-    fmt::format("{}", warmup_rays),
     fmt::format("{}", trace_repetitions),
     fmt::format("{}", total_ray_queries),
     fmt::format("{}", num_hits),
@@ -403,7 +376,6 @@ int main(int argc, char** argv)
     std::cout << "Volume faces          : " << num_faces << "\n";
     std::cout << "Seed                  : " << seed << "\n";
     std::cout << "Rays per batch        : " << num_rays << "\n";
-    std::cout << "Warm-up rays          : " << warmup_rays << " (untimed)\n";
     std::cout << "Trace repetitions     : " << trace_repetitions << "\n";
     std::cout << "Total ray queries     : " << total_ray_queries << "\n";
     if (source_radius != 0.0) {

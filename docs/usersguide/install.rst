@@ -50,19 +50,21 @@ cuBQL GPU builder
 
 With ``XDG_ENABLE_CUBQL=ON`` the `CuBQLRayTracer` becomes an available ray tracing
 backend to construct an XDG instance with. When an XDG instance is constructed with
-cuBQL, all of the BVHs are built directly on the GPU and transferred into
-OpenMP-owned storage for traversal. CUDA is the default builder. For AMD GPUs,
-set ``CUBQL_USE_HIP=ON`` and ``CMAKE_HIP_ARCHITECTURES`` to the target GPU
-architecture. HIP builds require CMake 3.21 or newer and a ROCm HIP toolchain.
-
-The ``cubql_llvm_mi300x`` and ``cubql_llvm_mi355x`` presets select HIP with
-``gfx942`` and ``gfx950``, respectively, and set the matching OpenMP offload
-flags. For example, with the LLVM OpenMP runtime directory supplied through
-``LLVM_OPENMP_RUNTIME_DIR``:
+cuBQL, BVHs are built and stored on device. It is recommended to use one of the CMake
+presets when compiling XDG with cuBQL as each device architecture has its own set of 
+for example to compile XDG with cuBQL for the NVIDIA A100 architecture, use the 
+following commands:
 
 .. code-block:: bash
 
-   cmake --preset cubql_llvm_mi300x -DCMAKE_PREFIX_PATH="$HOME/opt/moab"
+   cmake --preset cubql_llvm_a100 -DCMAKE_PREFIX_PATH="$CMAKE_PREFIX_PATH"
+   cmake --build --preset cubql_llvm_a100
+
+Likewise to compile XDG with cuBQL for the AMD MI300X architecture, use the following commands:
+
+.. code-block:: bash
+
+   cmake --preset cubql_llvm_mi300x -DCMAKE_PREFIX_PATH="$CMAKE_PREFIX_PATH"
    cmake --build --preset cubql_llvm_mi300x
 
 If CMake cannot locate the HIP compiler, set ``CMAKE_HIP_COMPILER`` to the

@@ -422,8 +422,7 @@ CuBQLRayTracer::ray_fire(TreeID tree,
 XDGRayHitBuffer CuBQLRayTracer::allocate_ray_hits(std::size_t count) const
 {
   if (count == 0) {
-    warning("Request to allocate 0 cuBQL XDG ray-hit buffer; returning empty buffer");
-    return {};
+    fatal_error("Request to allocate 0 cuBQL XDG ray-hit buffer!");
   }
 
   auto* d_ray_hits = static_cast<XDGRayHit*>
@@ -485,7 +484,9 @@ void
 CuBQLRayTracer::ray_fire_batch(const XDGRayHitBuffer& ray_hits,
                                HitOrientation hit_orientation) const
 {
-  if (ray_hits.count == 0) return;
+  if (ray_hits.count == 0) {
+    fatal_error("Request to fire empty cuBQL XDG ray-hit buffer!");
+  }
 
   if (!ray_hits.data) {
     fatal_error("Invalid cuBQL XDG ray-hit buffer");

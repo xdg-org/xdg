@@ -28,11 +28,6 @@ TEST_CASE("XDG batch ray-hit buffer lifecycle", "[batch][cubql]")
   auto mesh_manager = std::make_shared<MeshMock>(false);
   auto xdg = std::make_shared<XDG>(mesh_manager, RTLibrary::CUBQL);
 
-  const XDGRayHitBuffer empty_buffer = xdg->allocate_ray_hits(0);
-  REQUIRE(empty_buffer.data == nullptr);
-  REQUIRE(empty_buffer.count == 0);
-  REQUIRE(empty_buffer.device_id == -1);
-
   XDGRayHitBuffer ray_hits = xdg->allocate_ray_hits(64);
   REQUIRE(ray_hits.data != nullptr);
   REQUIRE(ray_hits.count == 64);
@@ -41,17 +36,6 @@ TEST_CASE("XDG batch ray-hit buffer lifecycle", "[batch][cubql]")
   REQUIRE(ray_hits.data == nullptr);
   REQUIRE(ray_hits.count == 0);
   REQUIRE(ray_hits.device_id == -1);
-}
-
-TEST_CASE("XDG batch ray fire accepts an empty buffer",
-          "[rayfire][batch][cubql]")
-{
-  check_ray_tracer_supported(RTLibrary::CUBQL);
-
-  auto mesh_manager = std::make_shared<MeshMock>(false);
-  auto xdg = std::make_shared<XDG>(mesh_manager, RTLibrary::CUBQL);
-
-  REQUIRE_NOTHROW(xdg->ray_fire_batch({}));
 }
 
 // The batch ray-fire API is currently implemented only by cuBQL.
