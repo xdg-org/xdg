@@ -56,11 +56,14 @@ struct Vec3da {
   __forceinline double length_sqr () const { return x*x + y*y + z*z; }
   __forceinline double length () const { return sqrt(length_sqr()); }
 
-  __forceinline Vec3da normalize() {
-    double len = length();
-    len = len < min_rcp_input ? min_rcp_input : len;
-    x /= len; y /= len; z/= len;
+  __forceinline Vec3da normalize(double length) {
+    length = length < min_rcp_input ? min_rcp_input : length;
+    x /= length; y /= length; z/= length;
     return *this;
+  }
+
+  __forceinline Vec3da normalize() {
+    return this->normalize(length());
   }
 
   __forceinline bool approx_eq (const Vec3da& other, const double tol = 1e-6) const {
