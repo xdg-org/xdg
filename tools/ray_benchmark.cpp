@@ -113,11 +113,9 @@ int main(int argc, char** argv)
   MeshLibrary mesh_lib;
   if (mesh_str == "MOAB") {
     mesh_lib = MeshLibrary::MOAB;
-  } 
-  else if (mesh_str == "LIBMESH") {
+  } else if (mesh_str == "LIBMESH") {
     mesh_lib = MeshLibrary::LIBMESH;
-  } 
-  else {
+  } else {
     fatal_error("Invalid mesh library '{}' specified", mesh_str);
   }
 
