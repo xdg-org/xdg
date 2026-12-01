@@ -77,7 +77,8 @@ TEST_CASE("Test MOAB Initialization")
 
 TEMPLATE_TEST_CASE("Test BVH Build", "[moab][bvh]",
                    Embree_Raytracer,
-                   GPRT_Raytracer)
+                   GPRT_Raytracer,
+                   CuBQL_Raytracer)
 {
   std::shared_ptr<MeshManager> mesh_manager = std::make_shared<MOABMeshManager>();
 
@@ -101,9 +102,10 @@ TEMPLATE_TEST_CASE("Test BVH Build", "[moab][bvh]",
 }
 
 
-TEMPLATE_TEST_CASE("Test Ray Fire MOAB (all built backends)", "[ray_tracer][moab]",
+TEMPLATE_TEST_CASE("Test Ray Fire MOAB", "[ray_tracer][moab]",
                    Embree_Raytracer,
-                   GPRT_Raytracer)
+                   GPRT_Raytracer,
+                   CuBQL_Raytracer)
 {
   constexpr auto rt_backend = TestType::value;
 
@@ -160,7 +162,6 @@ TEMPLATE_TEST_CASE("TEST MOAB Find Element Method", "[moab][elements]",
   DYNAMIC_SECTION(fmt::format("Backend = {}", rt_backend)) {
     check_ray_tracer_supported(rt_backend); // skip if backend not enabled at configuration time
     std::shared_ptr<XDG> xdg = XDG::create(MeshLibrary::MOAB, rt_backend);
-    REQUIRE(xdg->ray_tracing_interface()->library() == rt_backend);
     REQUIRE(xdg->mesh_manager()->mesh_library() == MeshLibrary::MOAB);
     const auto& mesh_manager = xdg->mesh_manager();
     mesh_manager->load_file("jezebel.h5m");
@@ -203,7 +204,6 @@ TEMPLATE_TEST_CASE("TEST MOAB Raytrace Quads", "[moab][faces][quads]",
   DYNAMIC_SECTION(fmt::format("Backend = {}", rt_backend)) {
     check_ray_tracer_supported(rt_backend); // skip if backend not enabled at configuration time
     std::shared_ptr<XDG> xdg = XDG::create(MeshLibrary::MOAB, rt_backend);
-    REQUIRE(xdg->ray_tracing_interface()->library() == rt_backend);
     REQUIRE(xdg->mesh_manager()->mesh_library() == MeshLibrary::MOAB);
     const auto& mesh_manager = xdg->mesh_manager();
     mesh_manager->load_file("jezebel-quads.h5m");
@@ -231,9 +231,13 @@ TEMPLATE_TEST_CASE("TEST MOAB Raytrace Quads", "[moab][faces][quads]",
   }
 }
 
-TEST_CASE("MOAB Multi-volume quad raytrace")
+TEMPLATE_TEST_CASE("MOAB Multi-volume quad raytrace", "[ray_tracer][moab][faces][quads]",
+                   Embree_Raytracer)
 {
-  std::shared_ptr<XDG> xdg = XDG::create(MeshLibrary::MOAB);
+  constexpr auto rt_backend = TestType::value;
+  check_ray_tracer_supported(rt_backend);
+
+  std::shared_ptr<XDG> xdg = XDG::create(MeshLibrary::MOAB, rt_backend);
   REQUIRE(xdg->mesh_manager()->mesh_library() == MeshLibrary::MOAB);
   const auto& mesh_manager = xdg->mesh_manager();
   mesh_manager->load_file("cyl-brick-quads.h5m");

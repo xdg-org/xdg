@@ -24,8 +24,10 @@ TEMPLATE_PRODUCT_TEST_CASE("XDG Factory Creation", "[xdg][factory]",
                            (std::pair),
                            ((MOAB_Interface, Embree_Raytracer),
                             (MOAB_Interface, GPRT_Raytracer),
+                            (MOAB_Interface, CuBQL_Raytracer),
                             (LibMesh_Interface, Embree_Raytracer),
-                            (LibMesh_Interface, GPRT_Raytracer))) {
+                            (LibMesh_Interface, GPRT_Raytracer),
+                            (LibMesh_Interface, CuBQL_Raytracer))) {
   using MeshTag = typename TestType::first_type;
   using RayTag = typename TestType::second_type;
   constexpr auto mesh_backend = MeshTag::value;
@@ -54,6 +56,12 @@ TEMPLATE_PRODUCT_TEST_CASE("XDG Factory Creation", "[xdg][factory]",
         REQUIRE(std::dynamic_pointer_cast<GPRTRayTracer>(xdg->ray_tracing_interface()) != nullptr);
         break;
       #endif
+
+      #ifdef XDG_ENABLE_CUBQL
+      case RTLibrary::CUBQL:
+        REQUIRE(std::dynamic_pointer_cast<CuBQLRayTracer>(xdg->ray_tracing_interface()) != nullptr);
+        break;
+      #endif
     }
 
     // Check that the factory method creates MeshManager interface pointers of the right types
@@ -77,8 +85,10 @@ TEMPLATE_PRODUCT_TEST_CASE("XDG Constructor", "[xdg][constructor]",
                            (std::pair),
                            ((MOAB_Interface, Embree_Raytracer),
                             (MOAB_Interface, GPRT_Raytracer),
+                            (MOAB_Interface, CuBQL_Raytracer),
                             (LibMesh_Interface, Embree_Raytracer),
-                            (LibMesh_Interface, GPRT_Raytracer))) {
+                            (LibMesh_Interface, GPRT_Raytracer),
+                            (LibMesh_Interface, CuBQL_Raytracer))) {
   using MeshTag = typename TestType::first_type;
   using RayTag = typename TestType::second_type;
   constexpr auto mesh_backend = MeshTag::value;
@@ -104,6 +114,12 @@ TEMPLATE_PRODUCT_TEST_CASE("XDG Constructor", "[xdg][constructor]",
         REQUIRE(std::dynamic_pointer_cast<GPRTRayTracer>(xdg->ray_tracing_interface()) != nullptr);
         break;
       #endif
+
+      #ifdef XDG_ENABLE_CUBQL
+      case RTLibrary::CUBQL:
+        REQUIRE(std::dynamic_pointer_cast<CuBQLRayTracer>(xdg->ray_tracing_interface()) != nullptr);
+        break;
+      #endif
     }
 
     // Check that the constructor creates MeshManager interface pointers of the right types
@@ -127,8 +143,10 @@ TEMPLATE_PRODUCT_TEST_CASE("XDG Query API", "[xdg][queries][rayfire][point_in_vo
                            (std::pair),
                            ((MOAB_Interface, Embree_Raytracer),
                             (MOAB_Interface, GPRT_Raytracer),
+                            (MOAB_Interface, CuBQL_Raytracer),
                             (LibMesh_Interface, Embree_Raytracer),
-                            (LibMesh_Interface, GPRT_Raytracer))) {
+                            (LibMesh_Interface, GPRT_Raytracer),
+                            (LibMesh_Interface, CuBQL_Raytracer))) {
   using MeshTag = typename TestType::first_type;
   using RayTag = typename TestType::second_type;
   constexpr auto mesh_backend = MeshTag::value;
