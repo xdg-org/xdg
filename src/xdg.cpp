@@ -143,7 +143,8 @@ MeshID XDG::find_element(MeshID volume,
 
 std::vector<std::pair<MeshID, double>>
 XDG::segments(const Position& start,
-              const Position& end) const
+              const Position& end,
+              SegmentCoverage coverage) const
 {
   MeshID ipc = mesh_manager()->implicit_complement();
   Position r = start;
@@ -160,7 +161,18 @@ XDG::segments(const Position& start,
     // this handles both outside the volume and inside an interior shell volume/void
     if (current_element == ID_NONE) {
       auto [entry_hit_distance, entry_hit_surface] = ray_fire(ipc, r, u, remaining_distance, HitOrientation::EXITING, &hit_primitives);
-      if (entry_hit_surface == ID_NONE) break;
+      if (entry_hit_surface == ID_NONE) {
+        // if we didn't hit anything then we must have reached the end of the track and need to add the final distance in the implicit complement
+        if (coverage == SegmentCoverage::FULL_TRACK) {
+          segments.push_back({ID_NONE, remaining_distance});
+        }
+        break;
+      }
+
+      // if we hit a surface, we need to also add that distance travelled in the implicit complement (if coverage is FULL_TRACK)
+      if (coverage == SegmentCoverage::FULL_TRACK) {
+        segments.push_back({ID_NONE, entry_hit_distance});
+      }
 
       remaining_distance -= entry_hit_distance;
       if (remaining_distance <= 0.0) break;

@@ -10,6 +10,11 @@
 
 namespace xdg {
 
+enum class SegmentCoverage {
+  EXPLICIT_VOLUMES, //!< Return only explicit-element segments
+  FULL_TRACK        //!< Also return implicit-complement segments as ID_NONE
+};
+
 class XDG {
 
 public:
@@ -38,10 +43,12 @@ MeshID find_element(MeshID volume,
 //! Returns a vector of segments between the start and end points on the mesh
 //! @param start The starting point of the query
 //! @param end The ending point of the query
+//! @param coverage The coverage within (explicit volumes only or full track including implicit complement)
 //! @return A vector of pairs containing the element ID and length inside each element
 std::vector<std::pair<MeshID, double>>
 segments(const Position& start,
-         const Position& end) const;
+         const Position& end,
+         SegmentCoverage coverage = SegmentCoverage::EXPLICIT_VOLUMES) const;
 
 //! Returns a vector of segments between the start and end points on the mesh for a specified volume (subdomain)
 //! @param volume The ID of the volume to intersect with

@@ -109,6 +109,10 @@ regularized_tet_mesh.exo
 regularized_tet_mesh.h5m
 regularized_hex_mesh.exo
 regularized_hex_mesh.h5m
+interior-volume-and-cavity-tet.h5m
+interior-volume-and-cavity-tet.exo
+interior-volume-and-cavity-hex.h5m
+interior-volume-and-cavity-hex.exo
 )
 
 foreach(file ${TEST_FILES})
