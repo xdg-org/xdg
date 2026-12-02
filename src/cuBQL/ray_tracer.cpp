@@ -75,8 +75,8 @@ CuBQLRayTracer::register_volume(const std::shared_ptr<MeshManager>& mesh_manager
                                 MeshID volume)
 {
   TreeID surface_tree = create_surface_tree(mesh_manager, volume);
-  TreeID element_tree = create_element_tree(mesh_manager, volume);
-  return {surface_tree, element_tree};
+  // TreeID element_tree = create_element_tree(mesh_manager, volume);
+  return {surface_tree, ID_NONE};
 }
 
 CuBQLSurfaceMesh
@@ -84,61 +84,66 @@ CuBQLRayTracer::register_surface(const std::shared_ptr<MeshManager>& mesh_manage
                                   MeshID surface_id)
 {
   const auto num_faces = mesh_manager->num_surface_faces(surface_id);
-  auto vertices = mesh_manager->get_surface_vertices(surface_id);
-  auto indices = mesh_manager->get_surface_connectivity(surface_id);
-  auto h_primitive_ids = mesh_manager->get_surface_faces(surface_id);
-
-  std::vector<cuBQL::vec3d> h_vertices;
-  h_vertices.reserve(vertices.size());
-  for (const auto& vertex : vertices) {
-    h_vertices.emplace_back(vertex.x, vertex.y, vertex.z);
-  }
-
-  std::vector<cuBQL::vec3i> h_indices;
-  h_indices.reserve(indices.size() / 3);
-  for (std::size_t i = 0; i < indices.size(); i += 3) {
-    h_indices.emplace_back(indices[i], indices[i + 1], indices[i + 2]);
-  }
-
-  // TODO- think about how to better handle omp transfer calls. AutoUploadArrays is one option
-  auto* d_vertices = static_cast<cuBQL::vec3d*>
-    (omp_target_alloc(h_vertices.size() * sizeof(cuBQL::vec3d), context_.gpuID));
-  omp_target_memcpy(d_vertices,
-                    h_vertices.data(),
-                    h_vertices.size() * sizeof(cuBQL::vec3d),
-                    0,
-                    0,
-                    context_.gpuID,
-                    context_.hostID);
-
-  auto* d_indices = static_cast<cuBQL::vec3i*>
-    (omp_target_alloc(h_indices.size() * sizeof(cuBQL::vec3i), context_.gpuID));
-  omp_target_memcpy(d_indices,
-                    h_indices.data(),
-                    h_indices.size() * sizeof(cuBQL::vec3i),
-                    0,
-                    0,
-                    context_.gpuID,
-                    context_.hostID);
-
-  auto* d_primitive_ids = static_cast<MeshID*>
-    (omp_target_alloc(h_primitive_ids.size() * sizeof(MeshID), context_.gpuID));
-  omp_target_memcpy(d_primitive_ids,
-                    h_primitive_ids.data(),
-                    h_primitive_ids.size() * sizeof(MeshID),
-                    0,
-                    0,
-                    context_.gpuID,
-                    context_.hostID);
 
   CuBQLSurfaceMesh surface_mesh;
   surface_mesh.surface_id = surface_id;
-  surface_mesh.d_vertices = d_vertices;
-  surface_mesh.d_indices = d_indices;
-  surface_mesh.d_primitive_ids = d_primitive_ids;
-  surface_mesh.num_vertices = static_cast<std::uint32_t>(h_vertices.size());
   surface_mesh.num_primitives = static_cast<std::uint32_t>(num_faces);
   surface_mesh.gpu_id = context_.gpuID;
+
+  // Gather vertices and upload to device
+  {
+    auto vertices = mesh_manager->get_surface_vertices(surface_id);
+    std::vector<cuBQL::vec3d> h_vertices;
+    h_vertices.reserve(vertices.size());
+    for (const auto& vertex : vertices) {
+      h_vertices.emplace_back(vertex.x, vertex.y, vertex.z);
+    }
+
+    surface_mesh.num_vertices = static_cast<std::uint32_t>(h_vertices.size());
+    surface_mesh.d_vertices = static_cast<cuBQL::vec3d*>
+      (omp_target_alloc(h_vertices.size() * sizeof(cuBQL::vec3d), context_.gpuID));
+    omp_target_memcpy(surface_mesh.d_vertices,
+                      h_vertices.data(),
+                      h_vertices.size() * sizeof(cuBQL::vec3d),
+                      0,
+                      0,
+                      context_.gpuID,
+                      context_.hostID);
+  }
+
+  // Gather indices and upload to device
+  {
+    auto indices = mesh_manager->get_surface_connectivity(surface_id);
+    std::vector<cuBQL::vec3i> h_indices;
+    h_indices.reserve(indices.size() / 3);
+    for (std::size_t i = 0; i < indices.size(); i += 3) {
+      h_indices.emplace_back(indices[i], indices[i + 1], indices[i + 2]);
+    }
+
+    surface_mesh.d_indices = static_cast<cuBQL::vec3i*>
+      (omp_target_alloc(h_indices.size() * sizeof(cuBQL::vec3i), context_.gpuID));
+    omp_target_memcpy(surface_mesh.d_indices,
+                      h_indices.data(),
+                      h_indices.size() * sizeof(cuBQL::vec3i),
+                      0,
+                      0,
+                      context_.gpuID,
+                      context_.hostID);
+  }
+
+  // Gather primitive IDs and upload to device
+  {
+    auto h_primitive_ids = mesh_manager->get_surface_faces(surface_id);
+    surface_mesh.d_primitive_ids = static_cast<MeshID*>
+      (omp_target_alloc(h_primitive_ids.size() * sizeof(MeshID), context_.gpuID));
+    omp_target_memcpy(surface_mesh.d_primitive_ids,
+                      h_primitive_ids.data(),
+                      h_primitive_ids.size() * sizeof(MeshID),
+                      0,
+                      0,
+                      context_.gpuID,
+                      context_.hostID);
+  }
 
   return surface_mesh;
 }
@@ -261,7 +266,6 @@ CuBQLRayTracer::create_surface_tree(const std::shared_ptr<MeshManager>& mesh_man
   volume_group.num_primitives = num_primitives;
   volume_group.gpu_id = context_.gpuID;
 
-  cuBQL::BuildConfig build_params;
   std::vector<cuBQL::box3f> host_aabbs(num_primitives);
   omp_target_memcpy(
     host_aabbs.data(),
@@ -273,6 +277,7 @@ CuBQLRayTracer::create_surface_tree(const std::shared_ptr<MeshManager>& mesh_man
     context_.gpuID);
   
   // Build with the selected GPU backend and return the BVH in host storage.
+  cuBQL::BuildConfig build_params; // Construct with default params (Spatial median tree builder)
   auto host_bvh = xdg::cubql::build_bvh(host_aabbs, build_params, context_.gpuID);
   
   // Upload the BVH to openmp device
@@ -321,7 +326,7 @@ TreeID
 CuBQLRayTracer::create_element_tree(const std::shared_ptr<MeshManager>&,
                                     MeshID)
 {
-  warning("Element trees not currently supported with cuBQL ray tracer");
+  fatal_error("Element trees not currently supported with cuBQL ray tracer");
   return TREE_NONE;
 }
 
