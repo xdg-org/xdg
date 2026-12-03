@@ -15,8 +15,6 @@ typedef int int32;
 using int32 = std::int32_t;
 #endif
 
-// TODO - Try converting to SoA rather than AoS for better memory coalescing on GPU. This would require a more complex buffer management system, but could yield performance improvements for large ray batches.
-//! C++/Slang compilable struct representing a ray and its associated hit information.
 struct XDGRayHit {
   double origin[3];
   double direction[3];
@@ -30,7 +28,6 @@ struct XDGRayHit {
   int32 primitive;
   int32 point_in_volume;
   int32 next_volume;
-  int32 boundary_condition;
   double normal[3];
 };
 
@@ -44,8 +41,8 @@ static_assert(sizeof(int32) == 4);
 static_assert(offsetof(XDGRayHit, origin) == 0);
 static_assert(offsetof(XDGRayHit, volume) == 64);
 static_assert(offsetof(XDGRayHit, distance) == 72);
-static_assert(offsetof(XDGRayHit, normal) == 104);
-static_assert(sizeof(XDGRayHit) == 128);
+static_assert(offsetof(XDGRayHit, normal) == 96);
+static_assert(sizeof(XDGRayHit) == 120);
 
 //! Struct representing a device buffer of XDGRayHit records.
 //! This struct is entirely host side and is used to manage device memory for ray-hit records.

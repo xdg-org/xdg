@@ -197,17 +197,6 @@ CuBQLRayTracer::create_surface_tree(const std::shared_ptr<MeshManager>& mesh_man
       fatal_error("Volume {} is not a parent of surface {}", volume_id, surface);
     }
 
-    const auto property = mesh_manager->get_surface_property(surface, PropertyType::BOUNDARY_CONDITION);
-    if (property.value == "vacuum") {
-      surface_data.boundary_condition = VACUUM;
-    } else if (property.value == "reflecting" || property.value == "reflective") {
-      surface_data.boundary_condition = REFLECTIVE;
-    } else if (property.value == "transmission") {
-      surface_data.boundary_condition = TRANSMISSION;
-    } else {
-      fatal_error("Unsupported boundary condition '{}' on surface {}", property.value, surface);
-    }
-
     const auto surface_index = static_cast<std::uint32_t>(h_surfaces.size());
     h_surfaces.push_back(surface_data);
 

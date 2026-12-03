@@ -221,7 +221,6 @@ int main(int argc, char** argv)
     ray_hit.primitive = ID_NONE;
     ray_hit.point_in_volume = OUTSIDE;
     ray_hit.next_volume = ID_NONE;
-    ray_hit.boundary_condition = static_cast<int32>(SurfaceBoundaryCondition::UNSET);
     ray_hits[i] = ray_hit;
   }
   generation_timer.stop();

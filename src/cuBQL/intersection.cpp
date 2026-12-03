@@ -90,7 +90,6 @@ static inline void intersect_surface_tree(CuBQLVolumeGroup::DeviceData volume_gr
       hit->primitive = primitive_id;
       hit->piv = normal_dot_direction > 0.0 ? INSIDE : OUTSIDE;
       hit->next_volume = surface.next_volume;
-      hit->boundary_condition = surface.boundary_condition;
       hit->normal = normal;
       traversal_ray.tMax = static_cast<float>(intersection.t);
     }
@@ -230,7 +229,6 @@ intersect_surface_tree_batch(const xdg::cubql::Context& context,
     d_ray_hits[ray_id].primitive = hit.primitive;
     d_ray_hits[ray_id].point_in_volume = static_cast<std::int32_t>(hit.piv);
     d_ray_hits[ray_id].next_volume = hit.next_volume;
-    d_ray_hits[ray_id].boundary_condition = static_cast<std::int32_t>(hit.boundary_condition);
     d_ray_hits[ray_id].normal[0] = hit.normal.x;
     d_ray_hits[ray_id].normal[1] = hit.normal.y;
     d_ray_hits[ray_id].normal[2] = hit.normal.z;

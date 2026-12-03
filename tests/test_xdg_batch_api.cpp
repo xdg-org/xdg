@@ -192,13 +192,6 @@ TEST_CASE("XDG batch ray fire multi-volume check full rayhit results",
     const MeshID expected_primitive = last_hit_prim.back();
     const PointInVolume expected_point_in_volume = xdg->point_in_volume(batch_ray_hit.volume, origin, &direction) ? INSIDE : OUTSIDE;
     const MeshID expected_next_volume = mesh_manager->next_volume(batch_ray_hit.volume, expected_surface);
-    const auto boundary_property = mesh_manager->get_surface_property(expected_surface, PropertyType::BOUNDARY_CONDITION);
-    SurfaceBoundaryCondition expected_boundary_condition = UNSET;
-    if (boundary_property.value == "transmission") {
-      expected_boundary_condition = TRANSMISSION;
-    } else if (boundary_property.value == "reflecting") {
-      expected_boundary_condition = REFLECTIVE;
-    }
     const Direction expected_normal = mesh_manager->face_normal(expected_primitive);
 
     // Outputting full rayhit state on failure 
@@ -211,17 +204,14 @@ TEST_CASE("XDG batch ray fire multi-volume check full rayhit results",
     INFO("primitive: batch=" << batch_ray_hit.primitive << ", scalar=" << expected_primitive);
     INFO("point in volume: batch=" << batch_ray_hit.point_in_volume << ", scalar=" << expected_point_in_volume);
     INFO("next volume: batch=" << batch_ray_hit.next_volume << ", scalar=" << expected_next_volume);
-    INFO("boundary condition: batch=" << batch_ray_hit.boundary_condition << ", scalar=" << expected_boundary_condition << " (" << boundary_property.value << ")");
     INFO("normal: batch=[" << batch_ray_hit.normal[0] << " " << batch_ray_hit.normal[1] << " " << batch_ray_hit.normal[2] << "], scalar=" << expected_normal);
 
     // Perform assertions per ray
-    REQUIRE(expected_boundary_condition != UNSET);
     REQUIRE(batch_ray_hit.surface == expected_surface);
     REQUIRE_THAT(batch_ray_hit.distance, Catch::Matchers::WithinAbs(expected_distance, tolerance));
     REQUIRE(batch_ray_hit.primitive == expected_primitive);
     REQUIRE(batch_ray_hit.point_in_volume == expected_point_in_volume);
     REQUIRE(batch_ray_hit.next_volume == expected_next_volume);
-    REQUIRE(batch_ray_hit.boundary_condition == expected_boundary_condition);
     REQUIRE_THAT(batch_ray_hit.normal[0], Catch::Matchers::WithinAbs(expected_normal.x, tolerance));
     REQUIRE_THAT(batch_ray_hit.normal[1], Catch::Matchers::WithinAbs(expected_normal.y, tolerance));
     REQUIRE_THAT(batch_ray_hit.normal[2], Catch::Matchers::WithinAbs(expected_normal.z, tolerance));

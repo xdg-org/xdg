@@ -73,7 +73,6 @@ struct CuBQLVolumeGroup {
 
     bool reverse_sense {false};
     MeshID next_volume {ID_NONE};
-    SurfaceBoundaryCondition boundary_condition {UNSET};
   };
 
   // Identifies a primitive within the volume group's local surface array.
