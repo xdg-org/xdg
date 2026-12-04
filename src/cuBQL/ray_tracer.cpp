@@ -354,8 +354,8 @@ bool CuBQLRayTracer::point_in_volume(TreeID tree,
                             : Direction{1. / std::sqrt(2.0), 1. / std::sqrt(2.0), 0.0};
   
   CuBQLRay ray;
-  ray.origin = cuBQL::vec3d(point.x, point.y, point.z);
-  ray.direction = cuBQL::vec3d(directionUsed.x, directionUsed.y, directionUsed.z);
+  ray.origin = point;
+  ray.direction = directionUsed;
   ray.tMin = 0.0;
   ray.tMax = INFTY;
 
@@ -387,8 +387,8 @@ CuBQLRayTracer::ray_fire(TreeID tree,
   const CuBQLVolumeGroup& volume_group = tree_to_volume_group_.at(tree);
 
   CuBQLRay ray;
-  ray.origin = cuBQL::vec3d(origin.x, origin.y, origin.z);
-  ray.direction = cuBQL::vec3d(direction.x, direction.y, direction.z);
+  ray.origin = origin;
+  ray.direction = direction;
   ray.tMin = 0.0;
   ray.tMax = tmax;
 

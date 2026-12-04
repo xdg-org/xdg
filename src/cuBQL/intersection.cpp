@@ -14,6 +14,28 @@ static inline float reject_candidate(const cuBQL::ray3f& traversal_ray)
 {
   return traversal_ray.tMax;
 }
+
+static inline cuBQL::vec3f to_cubql_vec3f(const Vec3da& value)
+{
+  return {
+    static_cast<float>(value.x),
+    static_cast<float>(value.y),
+    static_cast<float>(value.z)
+  };
+}
+
+static inline Vec3da to_vec3da(const cuBQL::vec3d& value)
+{
+  // cuBQL uses only x/y/z. Zeroing Vec3da's fourth lane avoids propagating an
+  // unused value and reduces device register pressure.
+  return {value.x, value.y, value.z, 0};
+}
+
+static inline Vec3da to_vec3da(const double values[3])
+{
+  return {values[0], values[1], values[2], 0};
+}
+
 // Core traversal and intersection routine for a single ray against a flattened volume group/tree
 static inline void intersect_surface_tree(CuBQLVolumeGroup::DeviceData volume_group,
                                           CuBQLRay intersection_ray,
@@ -26,8 +48,8 @@ static inline void intersect_surface_tree(CuBQLVolumeGroup::DeviceData volume_gr
   // cuBQL traverses the FP32 BVH with an FP32 ray; the original CuBQLRay
   // remains the FP64 source of truth for the final triangle intersection.
   cuBQL::ray3f traversal_ray;
-  traversal_ray.origin = cuBQL::vec3f(intersection_ray.origin);
-  traversal_ray.direction = cuBQL::vec3f(intersection_ray.direction);
+  traversal_ray.origin = to_cubql_vec3f(intersection_ray.origin);
+  traversal_ray.direction = to_cubql_vec3f(intersection_ray.direction);
   // TODO: Is this truncation safe enough for tmin and tmax? Pretty sure embree/gprt does a similar truncation for ray bounds
   traversal_ray.tMin = static_cast<float>(intersection_ray.tMin);
   traversal_ray.tMax = static_cast<float>(hit->distance);
@@ -56,14 +78,16 @@ static inline void intersect_surface_tree(CuBQLVolumeGroup::DeviceData volume_gr
 
     const cuBQL::vec3i vertex_indices = mesh.indices[local_index];
 
-    cuBQL::vec3d vertices[3] = {
-      mesh.vertices[vertex_indices.x],
-      mesh.vertices[vertex_indices.y],
-      mesh.vertices[vertex_indices.z]
+    Vec3da vertices[3] = {
+      to_vec3da(mesh.vertices[vertex_indices.x]),
+      to_vec3da(mesh.vertices[vertex_indices.y]),
+      to_vec3da(mesh.vertices[vertex_indices.z])
     };
 
-    cuBQL::vec3d normal = cuBQL::cross(vertices[1] - vertices[0],
-                                       vertices[2] - vertices[0]);
+    Vec3da normal = cross(vertices[1] - vertices[0],
+                          vertices[2] - vertices[0]);
+    // cross() initializes the fourth lane; cuBQL only consumes x/y/z.
+    normal.a = 0;
 
     double normal_dot_direction = dot(normal, intersection_ray.direction);
 
@@ -103,7 +127,7 @@ static inline void intersect_surface_tree(CuBQLVolumeGroup::DeviceData volume_gr
   cuBQL::shrinkingRayQuery::forEachPrim(intersect_prim, volume_group.bvh, traversal_ray);
 
   if (hit->hit_found()) {
-    hit->normal = cuBQL::normalize(hit->normal);
+    hit->normal.normalize();
   }
 }
 #pragma omp end declare target
@@ -207,8 +231,8 @@ intersect_surface_tree_batch(const xdg::cubql::Context& context,
 
     if (ray_hit.volume != ID_NONE) {
       CuBQLRay ray;
-      ray.origin = cuBQL::vec3d(ray_hit.origin[0], ray_hit.origin[1], ray_hit.origin[2]);
-      ray.direction = cuBQL::vec3d(ray_hit.direction[0], ray_hit.direction[1], ray_hit.direction[2]);
+      ray.origin = to_vec3da(ray_hit.origin);
+      ray.direction = to_vec3da(ray_hit.direction);
       ray.tMin = ray_hit.t_min;
       ray.tMax = ray_hit.t_max;
       ray.volume = ray_hit.volume;

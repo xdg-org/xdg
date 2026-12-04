@@ -4,16 +4,16 @@
 #include <cstddef>
 #include <vector>
 
+#include "xdg/cuBQL/triangles.h"
 #include "xdg/constants.h"
 #include "xdg/device_ray.h"
-#include "xdg/cuBQL/triangles.h"
-#include "cuBQL/math/vec.h"
+#include "xdg/vec3da.h"
 
 namespace xdg {
 
 struct CuBQLRay {
-  cuBQL::vec3d origin;
-  cuBQL::vec3d direction;
+  Vec3da origin;
+  Vec3da direction;
   double tMin {0.0};
   double tMax {INFTY};
   MeshID volume {ID_NONE}; // volume we are tracing ray against
@@ -25,7 +25,7 @@ struct CuBQLSurfaceHit {
   MeshID primitive {ID_NONE};
   PointInVolume piv {OUTSIDE};
   MeshID next_volume {ID_NONE};
-  cuBQL::vec3d normal {0.0};
+  Vec3da normal {0.0};
 
   bool hit_found() const { return primitive != ID_NONE; }
 };
