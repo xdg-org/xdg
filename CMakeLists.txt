@@ -7,6 +7,7 @@ option(XDG_ENABLE_LIBMESH "Enable support for the libMesh mesh library"      OFF
 option(XDG_LINK_MPI       "Link with MPI (for dependency compatibility)"     OFF)
 option(XDG_ENABLE_EMBREE  "Enable support for the Embree ray tracing library" ON)
 option(XDG_ENABLE_GPRT    "Enable support for the GPRT ray tracing library"  OFF)
+option(XDG_ENABLE_CUBQL   "Enable support for the cuBQL ray tracing library" OFF)
 option(XDG_BUILD_TESTS    "Enable C++ unit testing"                           ON)
 option(XDG_BUILD_TOOLS    "Enable tools and miniapps"                         ON)
 option(XDG_BUILD_EXAMPLES "Enable C++ examples"                               ON)
@@ -19,6 +20,26 @@ set(XDG_VERSION ${XDG_VERSION_MAJOR}.${XDG_VERSION_MINOR}.${XDG_VERSION_RELEASE}
 
 if(NOT CMAKE_BUILD_TYPE)
  set(CMAKE_BUILD_TYPE Release CACHE STRING "Choose build type" FORCE)
+endif()
+
+if(XDG_ENABLE_CUBQL)
+  option(CUBQL_USE_HIP "Build cuBQL GPU code with HIP for AMD GPUs" OFF)
+  if(CUBQL_USE_HIP)
+    if(CMAKE_VERSION VERSION_LESS 3.21)
+      message(FATAL_ERROR "The cuBQL HIP builder requires CMake 3.21 or newer")
+    endif()
+    enable_language(HIP)
+  else()
+    enable_language(CUDA)
+    if(NOT CMAKE_CUDA_ARCHITECTURES)
+      set(CMAKE_CUDA_ARCHITECTURES native CACHE STRING
+          "CUDA architecture for the cuBQL builder" FORCE)
+    endif()
+  endif()
+endif()
+
+if(DEFINED XDG_CMAKE_PRESET)
+  message(STATUS "XDG CMake preset: ${XDG_CMAKE_PRESET}")
 endif()
 
 # Compiler options (things in this section may not be platform-portable)
@@ -120,6 +141,12 @@ if(XDG_ENABLE_GPRT)
   )
 endif()
 
+if(XDG_ENABLE_CUBQL)
+  list(APPEND VENDOR_PATHS
+    vendor/cuBQL
+  )
+endif()
+
 if(GIT_FOUND AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/.git")
   option(XDG_GIT_SUBMODULE "Check submodules during build" ON)
   if(XDG_GIT_SUBMODULE)
@@ -184,11 +211,12 @@ if (NOT XDG_ENABLE_MOAB AND NOT XDG_ENABLE_LIBMESH)
 endif()
 
 # Ensure at least one ray tracing backend is enabled
-if (NOT XDG_ENABLE_EMBREE AND NOT XDG_ENABLE_GPRT)
+if (NOT XDG_ENABLE_EMBREE AND NOT XDG_ENABLE_GPRT AND NOT XDG_ENABLE_CUBQL)
   message(FATAL_ERROR
     "No ray tracing backend enabled. Enable at least one of:\n"
     "  -DXDG_ENABLE_EMBREE=ON\n"
-    "  -DXDG_ENABLE_GPRT=ON")
+    "  -DXDG_ENABLE_GPRT=ON\n"
+    "  -DXDG_ENABLE_CUBQL=ON")
 endif()
 
 # GPRT
@@ -197,11 +225,17 @@ if (XDG_ENABLE_GPRT)
   add_subdirectory(vendor/GPRT)
 endif()
 
+if (XDG_ENABLE_CUBQL)
+  set(CUBQL_OMP ON)
+  add_subdirectory(vendor/cuBQL)
+endif()
+
 list(APPEND xdg_sources
 src/geometry/measure.cpp
 src/geometry/plucker.cpp
 src/geometry/closest.cpp
 src/bounding_functions.cpp
+src/device_ray.cpp
 src/error.cpp
 src/intersect_common.cpp
 src/mesh_manager_interface.cpp
@@ -231,6 +265,21 @@ src/gprt/ray_tracer.cpp
 list(APPEND xdg_device_codes
 dbl_deviceCode
 )
+
+endif()
+
+if (XDG_ENABLE_CUBQL)
+list(APPEND xdg_sources
+src/cuBQL/triangles.cpp
+src/cuBQL/intersection.cpp
+src/cuBQL/ray_tracer.cpp
+)
+
+if(CUBQL_USE_HIP)
+  list(APPEND xdg_sources src/cuBQL/hip_bvh_builder_bridge.hip)
+else()
+  list(APPEND xdg_sources src/cuBQL/cuda_bvh_builder_bridge.cu)
+endif()
 
 endif()
 
@@ -281,6 +330,25 @@ endif()
 
 add_library(xdg SHARED ${xdg_sources})
 
+if(XDG_ENABLE_CUBQL)
+  if(CUBQL_USE_HIP)
+    message(STATUS "cuBQL BVHs will be built with HIP and traversed with OpenMP")
+    # Keep the OpenMP offload flags from CMAKE_CXX_FLAGS on the final link.
+    # CMake supplies the HIP runtime for the HIP object in this mixed target.
+    set_target_properties(xdg PROPERTIES
+      LINKER_LANGUAGE CXX
+      HIP_STANDARD 17
+      HIP_STANDARD_REQUIRED YES
+    )
+  else()
+    message(STATUS "cuBQL BVHs will be built with CUDA and traversed with OpenMP")
+    set_target_properties(xdg PROPERTIES
+      CUDA_STANDARD 17
+      CUDA_STANDARD_REQUIRED YES
+    )
+  endif()
+endif()
+
 if(XDG_ENABLE_EMBREE)
   # pass precompile definition depending on embree version
   if (${EMBREE_VERSION} VERSION_GREATER_EQUAL 4.0.0)
@@ -295,7 +363,12 @@ if (${CMAKE_BUILD_TYPE} MATCHES "Debug")
 endif()
 
 # attempt to find OpenMP and include it if found
-find_package(OpenMP)
+if (XDG_ENABLE_CUBQL)
+  find_package(OpenMP REQUIRED)
+else()
+  find_package(OpenMP)
+endif()
+
 if (OpenMP_CXX_FOUND)
   target_link_libraries(xdg PRIVATE OpenMP::OpenMP_CXX)
   target_compile_definitions(xdg PRIVATE XDG_HAVE_OPENMP)
@@ -331,6 +404,11 @@ endif()
 if (XDG_ENABLE_GPRT)
   target_compile_definitions(xdg PUBLIC XDG_ENABLE_GPRT)
   target_link_options(xdg PRIVATE -Wl,--unresolved-symbols=ignore-in-shared-libs)
+endif()
+
+if (XDG_ENABLE_CUBQL)
+  target_compile_definitions(xdg PUBLIC XDG_ENABLE_CUBQL)
+  target_link_libraries(xdg PRIVATE cuBQL)
 endif()
 
 target_link_libraries(xdg PRIVATE fmt::fmt)

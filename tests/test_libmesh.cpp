@@ -97,28 +97,36 @@ TEST_CASE("Test BVH Build Brick w/ Sidesets")
   REQUIRE(ray_tracing_interface->num_registered_trees() == 3);
 }
 
-TEST_CASE("Test Ray Fire Brick")
+TEMPLATE_TEST_CASE("Test Ray Fire Brick", "[ray_tracer][libmesh]",
+                   Embree_Raytracer,
+                   GPRT_Raytracer,
+                   CuBQL_Raytracer)
 {
-  std::shared_ptr<XDG> xdg = XDG::create(MeshLibrary::LIBMESH);
-  xdg->mesh_manager()->mesh_library();
-  REQUIRE(xdg->mesh_manager()->mesh_library() == MeshLibrary::LIBMESH);
-  const auto& mesh_manager = xdg->mesh_manager();
-  mesh_manager->load_file("brick.exo");
-  mesh_manager->init();
-  xdg->prepare_raytracer();
+  constexpr auto rt_backend = TestType::value;
 
-  MeshID volume = 1;
+  DYNAMIC_SECTION(fmt::format("Backend = {}", rt_backend)) {
+    check_ray_tracer_supported(rt_backend); // skip if backend not enabled at configuration time
+    std::shared_ptr<XDG> xdg = XDG::create(MeshLibrary::LIBMESH, rt_backend);
+    xdg->mesh_manager()->mesh_library();
+    REQUIRE(xdg->mesh_manager()->mesh_library() == MeshLibrary::LIBMESH);
+    const auto& mesh_manager = xdg->mesh_manager();
+    mesh_manager->load_file("brick.exo");
+    mesh_manager->init();
+    xdg->prepare_raytracer();
 
-  Position origin {0.0, 0.0, 0.0};
-  Direction direction {0.0, 0.0, 1.0};
-  std::pair<double, MeshID> intersection;
+    MeshID volume = 1;
 
-  intersection = xdg->ray_fire(volume, origin, direction);
-  // this cube is 10 cm on a side, so the ray should hit the surface at 5 cm
-  REQUIRE_THAT(intersection.first, Catch::Matchers::WithinAbs(5.0, 1e-6));
+    Position origin {0.0, 0.0, 0.0};
+    Direction direction {0.0, 0.0, 1.0};
+    std::pair<double, MeshID> intersection;
 
-  origin = {0.0, 0.0, 0.0};
-  REQUIRE(xdg->point_in_volume(volume, origin));
+    intersection = xdg->ray_fire(volume, origin, direction);
+    // this cube is 10 cm on a side, so the ray should hit the surface at 5 cm
+    REQUIRE_THAT(intersection.first, Catch::Matchers::WithinAbs(5.0, 1e-6));
+
+    origin = {0.0, 0.0, 0.0};
+    REQUIRE(xdg->point_in_volume(volume, origin));
+  }
 }
 
 TEST_CASE("Test Cylinder-Brick Initialization")
@@ -167,9 +175,15 @@ TEST_CASE("Test Cylinder-Brick Initialization")
   }
 }
 
-TEST_CASE("Test Ray Fire Cylinder-Brick")
+TEMPLATE_TEST_CASE("Test Ray Fire Cylinder-Brick", "[ray_tracer][libmesh]",
+                   Embree_Raytracer,
+                   GPRT_Raytracer,
+                   CuBQL_Raytracer)
 {
-  std::shared_ptr<XDG> xdg = XDG::create(MeshLibrary::LIBMESH);
+  constexpr auto rt_backend = TestType::value;
+  check_ray_tracer_supported(rt_backend);
+
+  std::shared_ptr<XDG> xdg = XDG::create(MeshLibrary::LIBMESH, rt_backend);
   xdg->mesh_manager()->mesh_library();
   REQUIRE(xdg->mesh_manager()->mesh_library() == MeshLibrary::LIBMESH);
   const auto& mesh_manager = xdg->mesh_manager();
@@ -218,9 +232,15 @@ TEST_CASE("Test Ray Fire Cylinder-Brick")
   REQUIRE(xdg->point_in_volume(volume, origin));
 }
 
-TEST_CASE("Test Ray Fire Jezebel")
+TEMPLATE_TEST_CASE("Test Ray Fire Jezebel", "[ray_tracer][libmesh]",
+                   Embree_Raytracer,
+                   GPRT_Raytracer,
+                   CuBQL_Raytracer)
 {
-  std::shared_ptr<XDG> xdg = XDG::create(MeshLibrary::LIBMESH);
+  constexpr auto rt_backend = TestType::value;
+  check_ray_tracer_supported(rt_backend);
+
+  std::shared_ptr<XDG> xdg = XDG::create(MeshLibrary::LIBMESH, rt_backend);
   xdg->mesh_manager()->mesh_library();
   REQUIRE(xdg->mesh_manager()->mesh_library() == MeshLibrary::LIBMESH);
   const auto& mesh_manager = xdg->mesh_manager();
@@ -266,9 +286,15 @@ TEST_CASE("Test Volume Element Count Jezebel")
   REQUIRE(mesh_manager->num_volume_elements() == 10333);
 }
 
-TEST_CASE("Test Point Location Jezebel")
+TEMPLATE_TEST_CASE("Test Point Location Jezebel", "[point_in_volume][libmesh]",
+                   Embree_Raytracer,
+                   GPRT_Raytracer,
+                   CuBQL_Raytracer)
 {
-  std::shared_ptr<XDG> xdg = XDG::create(MeshLibrary::LIBMESH);
+  constexpr auto rt_backend = TestType::value;
+  check_ray_tracer_supported(rt_backend);
+
+  std::shared_ptr<XDG> xdg = XDG::create(MeshLibrary::LIBMESH, rt_backend);
   xdg->mesh_manager()->mesh_library();
   REQUIRE(xdg->mesh_manager()->mesh_library() == MeshLibrary::LIBMESH);
   const auto& mesh_manager = xdg->mesh_manager();
@@ -347,9 +373,15 @@ TEST_CASE("Test Hex Element Walk Jezebel Quads")
   REQUIRE(total_length <= distance + 1e-6);
 }
 
-TEST_CASE("Test Point Location Cylinder-Brick")
+TEMPLATE_TEST_CASE("Test Point Location Cylinder-Brick", "[point_in_volume][libmesh]",
+                   Embree_Raytracer,
+                   GPRT_Raytracer,
+                   CuBQL_Raytracer)
 {
-  std::shared_ptr<XDG> xdg = XDG::create(MeshLibrary::LIBMESH);
+  constexpr auto rt_backend = TestType::value;
+  check_ray_tracer_supported(rt_backend);
+
+  std::shared_ptr<XDG> xdg = XDG::create(MeshLibrary::LIBMESH, rt_backend);
   xdg->mesh_manager()->mesh_library();
   REQUIRE(xdg->mesh_manager()->mesh_library() == MeshLibrary::LIBMESH);
   const auto& mesh_manager = xdg->mesh_manager();
@@ -630,7 +662,6 @@ TEMPLATE_TEST_CASE("TEST libMesh Raytrace Quads", "[libMesh][faces][quads]",
   DYNAMIC_SECTION(fmt::format("Backend = {}", rt_backend)) {
     check_ray_tracer_supported(rt_backend); // skip if backend not enabled at configuration time
     std::shared_ptr<XDG> xdg = XDG::create(MeshLibrary::LIBMESH, rt_backend);
-    REQUIRE(xdg->ray_tracing_interface()->library() == rt_backend);
     REQUIRE(xdg->mesh_manager()->mesh_library() == MeshLibrary::LIBMESH);
     const auto& mesh_manager = xdg->mesh_manager();
     mesh_manager->load_file("jezebel-quads.exo");

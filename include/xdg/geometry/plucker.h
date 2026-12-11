@@ -25,8 +25,6 @@ struct PluckerIntersectionResult {
   double t = 0.0;      // Distance along the ray to the intersection point
 };
 
-static constexpr PluckerIntersectionResult EXIT_EARLY = {false, 0.0};
-
 /* Function to return the vertex with the lowest coordinates. To force the same
   ray-edge computation, the Plücker test needs to use consistent edge
   representation. This would be more simple with MOAB handles instead of
@@ -78,6 +76,7 @@ inline PluckerIntersectionResult plucker_ray_tri_intersect(dp::vec3 vertices[3],
                                                            bool useOrientation,
                                                            int orientation)
 {
+  static constexpr PluckerIntersectionResult EXIT_EARLY = {false, 0.0};
   double dist_out = dp::INFTY;
 
   const dp::vec3 raya = direction;

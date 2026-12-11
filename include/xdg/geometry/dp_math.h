@@ -35,7 +35,6 @@ namespace dp {
 
   static constexpr double DBL_ZERO_TOL = 20.0 * std::numeric_limits<double>::epsilon();
   constexpr double INFTY {std::numeric_limits<double>::max()};
-
 }
 
 #endif // end of ifdef __slang__

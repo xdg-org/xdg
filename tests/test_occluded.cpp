@@ -1,33 +1,46 @@
 
 // for testing
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/catch_template_test_macros.hpp>
 
 // xdg includes
 #include "xdg/mesh_manager_interface.h"
 #include "xdg/xdg.h"
-#include "xdg/embree/ray_tracer.h"
 #include "mesh_mocks.h"
+#include "xdg/ray_tracers.h"
+#include "util.h"
 
 using namespace xdg;
+using namespace xdg::test;
 
-TEST_CASE("Test Occluded")
+TEMPLATE_TEST_CASE("Occluded on MockedTriTetMesh", "[occluded][mock]",
+                   Embree_Raytracer, 
+                   CuBQL_Raytracer)
 {
-  std::shared_ptr<MeshManager> mm = std::make_shared<MockedTriTetMesh>();
-  mm->init(); // this should do nothing, just good practice to call it
-  std::shared_ptr<XDG> xdg = std::make_shared<XDG>(mm);
-  xdg->prepare_raytracer();
-  auto rti = xdg->ray_tracing_interface();
-  auto [volume_tree, element_tree] = rti->register_volume(mm, mm->volumes()[0]);
+  constexpr auto rt_backend = TestType::value;
+  check_ray_tracer_supported(rt_backend); // skip if backend not enabled at configuration time
 
-  // setup ray to fire that won't hit the mock model
-  Position r {-100.0, 0.0, 0.0};
-  Direction u {1.0, 0.0, 0.0};
-  double dist {0.0};
+  DYNAMIC_SECTION(fmt::format("Backend = {}", rt_backend))
+  {
+    auto rti = create_raytracer(rt_backend);
+    REQUIRE(rti);
 
-  bool result = rti->occluded(volume_tree, r, u, dist);
-  REQUIRE(result == true);
+    auto mm = std::make_shared<MockedTriTetMesh>(false);
+    mm->init();
+    auto [volume_tree, element_tree] = rti->register_volume(mm, mm->volumes()[0]);
 
-  u = {-1.0, 0.0, 0.0};
-  result = rti->occluded(volume_tree, r, u, dist);
-  REQUIRE(result == false);
+    rti->init();
+
+    // setup ray to fire that won't hit the mock model
+    Position r {-100.0, 0.0, 0.0};
+    Direction u {1.0, 0.0, 0.0};
+    double dist {0.0};
+
+    bool result = rti->occluded(volume_tree, r, u, dist);
+    REQUIRE(result == true);
+
+    u = {-1.0, 0.0, 0.0};
+    result = rti->occluded(volume_tree, r, u, dist);
+    REQUIRE(result == false);
+  }
 }

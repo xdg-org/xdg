@@ -45,6 +45,31 @@ in the user's home directory, for example:
 
    cmake -S . -B build -DCMAKE_PREFIX_PATH=$HOME/opt/moab -DXDG_ENABLE_MOAB=ON -DCMAKE_INSTALL_PREFIX=$HOME/opt/xdg
 
+cuBQL GPU builder
+-----------------
+
+With ``XDG_ENABLE_CUBQL=ON`` the `CuBQLRayTracer` becomes an available ray tracing
+backend to construct an XDG instance with. When an XDG instance is constructed with
+cuBQL, BVHs are built and stored on device. It is recommended to use one of the CMake
+presets when compiling XDG with cuBQL as each device architecture has its own set of 
+for example to compile XDG with cuBQL for the NVIDIA A100 architecture, use the 
+following commands:
+
+.. code-block:: bash
+
+   cmake --preset cubql_llvm_a100 -DCMAKE_PREFIX_PATH="$CMAKE_PREFIX_PATH"
+   cmake --build --preset cubql_llvm_a100
+
+Likewise to compile XDG with cuBQL for the AMD MI300X architecture, use the following commands:
+
+.. code-block:: bash
+
+   cmake --preset cubql_llvm_mi300x -DCMAKE_PREFIX_PATH="$CMAKE_PREFIX_PATH"
+   cmake --build --preset cubql_llvm_mi300x
+
+If CMake cannot locate the HIP compiler, set ``CMAKE_HIP_COMPILER`` to the
+ROCm Clang compiler (for example, ``/opt/rocm/llvm/bin/clang++``).
+
 Installation
 ------------
 

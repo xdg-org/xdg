@@ -1,11 +1,13 @@
 #ifndef _XDG_RAY_TRACING_INTERFACE_H
 #define _XDG_RAY_TRACING_INTERFACE_H
 
+#include <cstddef>
 #include <memory>
 #include <vector>
 #include <unordered_map>
 
 #include "xdg/constants.h"
+#include "xdg/device_ray.h"
 #include "xdg/mesh_manager_interface.h"
 #include "xdg/primitive_ref.h"
 #include "xdg/geometry_data.h"
@@ -85,6 +87,9 @@ public:
                                      HitOrientation orientation = HitOrientation::EXITING,
                                      std::vector<MeshID>* const exclude_primitives = nullptr) = 0;
 
+  virtual void ray_fire_batch(const XDGRayHitBuffer& ray_hits,
+                              HitOrientation hit_orientation = HitOrientation::EXITING) const;
+
   /**
    * @brief Finds the element containing a given point using the global element tree.
    *
@@ -144,6 +149,14 @@ protected:
   SurfaceTreeID next_surface_tree_id_ {0};
   ElementTreeID next_element_tree_id_ {0};
   double numerical_precision_ {1e-3};
+
+private:
+  // Allow XDGRayHitBuffer to access the private methods for allocating, uploading, downloading, and freeing ray hits
+  friend class XDGRayHitBuffer;
+  virtual XDGRayHitBuffer allocate_rayhit_buffer(std::size_t count) const;
+  virtual void upload_ray_hits(const XDGRayHitBuffer& buffer) const;
+  virtual void download_ray_hits(XDGRayHitBuffer& buffer) const;
+  virtual void free_ray_hits(XDGRayHitBuffer& buffer) const;
 };
 
 } // namespace xdg

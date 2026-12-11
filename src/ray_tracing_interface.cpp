@@ -1,11 +1,40 @@
 #include <algorithm>
 #include "xdg/ray_tracing_interface.h"
+#include "xdg/error.h"
+#include "xdg/fmt_formatters.h"
 
 // Any methods which are identical for all RT backends should be defined here
 
 namespace xdg {
 
 RayTracer::~RayTracer() {}
+
+XDGRayHitBuffer RayTracer::allocate_rayhit_buffer(std::size_t) const
+{
+  fatal_error("{} ray tracer does not support device batch ray fire", library());
+  return {};
+}
+
+void RayTracer::upload_ray_hits(const XDGRayHitBuffer& buffer) const
+{
+  fatal_error("{} ray tracer does not support device batch ray fire", library());
+}
+
+void RayTracer::download_ray_hits(XDGRayHitBuffer& buffer) const
+{
+  fatal_error("{} ray tracer does not support device batch ray fire", library());
+}
+
+void RayTracer::free_ray_hits(XDGRayHitBuffer&) const
+{
+  fatal_error("{} ray tracer does not support device batch ray fire", library());
+}
+
+void RayTracer::ray_fire_batch(const XDGRayHitBuffer&,
+                               HitOrientation) const
+{
+  fatal_error("{} ray tracer does not support device batch ray fire", library());
+}
 
 SurfaceTreeID RayTracer::next_surface_tree_id()
 {

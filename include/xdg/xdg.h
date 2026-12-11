@@ -1,6 +1,7 @@
 #ifndef _XDG_INTERFACE_H
 #define _XDG_INTERFACE_H
 
+#include <cstddef>
 #include <memory>
 #include <unordered_map>
 
@@ -74,6 +75,20 @@ std::pair<double, MeshID> ray_fire(MeshID volume,
                                    const double dist_limit = INFTY,
                                    HitOrientation orientation = HitOrientation::EXITING,
                                    std::vector<MeshID>* const exclude_primitives = nullptr) const;
+
+//! Allocates a backend-owned device buffer for batch ray-fire records.
+//! @param count Number of XDGRayHit records to allocate.
+//! @return A buffer with host and device storage for count records.
+//!         Call XDGRayHitBuffer::release() when finished with it.
+XDGRayHitBuffer allocate_rayhit_buffer(std::size_t count) const;
+
+//! Fires all rays stored in a device ray-hit buffer using the selected backend.
+//! @param ray_hits Device buffer whose XDGRayHit records have been populated by the caller.
+//!                 Hit result fields are written back into the same records.
+//! @param hit_orientation Orientation filter applied to every ray in the batch.
+void ray_fire_batch(const XDGRayHitBuffer& ray_hits,
+                    HitOrientation hit_orientation = HitOrientation::EXITING) const;
+
 
 std::pair<double, MeshID> closest(MeshID volume,
                                   const Position& origin) const;
