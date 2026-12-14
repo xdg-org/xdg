@@ -44,6 +44,8 @@ XDG::XDG(std::shared_ptr<MeshManager> mesh_manager, RTLibrary ray_tracing_lib)
 
 void XDG::prepare_raytracer()
 {
+  if (ray_tracer_prepared_) return;
+
   for (auto volume : mesh_manager()->volumes()) {
     this->prepare_volume_for_raytracing(volume);
   }
@@ -52,12 +54,16 @@ void XDG::prepare_raytracer()
   ray_tracing_interface()->create_global_surface_tree();
 
   ray_tracing_interface()->init(); // Initialize the ray tracer (e.g. build SBT for GPRT)
+  ray_tracer_prepared_ = true;
 }
 
 void XDG::prepare_volume_for_raytracing(MeshID volume) {
+    if (volume_to_surface_tree_map_.count(volume)) return;
+
     auto [surface_tree, volume_tree] = ray_tracing_interface_->register_volume(mesh_manager_, volume);
     volume_to_surface_tree_map_[volume] = surface_tree;
     volume_to_point_location_tree_map_[volume] = volume_tree;
+    ray_tracer_prepared_ = false;
 }
 
 std::shared_ptr<XDG> XDG::create(MeshLibrary mesh_lib, RTLibrary ray_tracing_lib)

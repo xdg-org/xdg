@@ -141,6 +141,8 @@ private:
   std::unordered_map<MeshID, TreeID> surface_to_tree_map_; //<! Map from mesh surface to embree scnee
   std::unordered_map<MeshID, TreeID> volume_to_point_location_tree_map_; //<! Map from mesh volume to embree point location tree
   TreeID global_scene_; // TODO: does this need to be in the RayTacer class or the XDG? class
+  // True when all current mesh volumes are registered and global trees are built.
+  bool ray_tracer_prepared_ {false};
 };
 
 }
