@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <map>
 #include <numeric>
 #include <random>
 #include <string>
@@ -329,5 +330,101 @@ TEST_CASE("Test Exterior Grazing Edge and Vertex Tracks", "[tracks]")
                                 [](double sum, const auto& seg) { return sum + seg.second; });
 
     REQUIRE_THAT(total_length, Catch::Matchers::WithinAbs(0.0, 1e-10));
+  }
+}
+
+struct TetH5m { static constexpr std::string_view filename = "interior-volume-and-cavity-tet.h5m"; };
+struct HexH5m { static constexpr std::string_view filename = "interior-volume-and-cavity-hex.h5m"; };
+struct TetExo { static constexpr std::string_view filename = "interior-volume-and-cavity-tet.exo"; };
+struct HexExo { static constexpr std::string_view filename = "interior-volume-and-cavity-hex.exo"; };
+
+TEMPLATE_PRODUCT_TEST_CASE("Segments track coverage", "[tracks][segments]",
+                          (std::pair),
+                          ((MOAB_Interface, TetH5m),
+                          (MOAB_Interface, HexH5m),
+                          (LibMesh_Interface, TetExo),
+                          (LibMesh_Interface, HexExo)))
+{
+  using MeshTag = typename TestType::first_type;
+  using FileTag = typename TestType::second_type;
+
+  constexpr auto mesh_backend = MeshTag::value;
+
+  DYNAMIC_SECTION(fmt::format("Backend = {}, File = {}",
+                               mesh_backend, FileTag::filename))
+  {
+    check_mesh_library_supported(mesh_backend);
+    check_ray_tracer_supported(RTLibrary::EMBREE);
+
+    auto xdg = XDG::create(mesh_backend, RTLibrary::EMBREE);
+    const auto& mesh_manager = xdg->mesh_manager();
+
+    mesh_manager->load_file(std::string(FileTag::filename));
+    mesh_manager->init();
+    mesh_manager->parse_metadata();
+    xdg->prepare_raytracer();
+
+    std::map<MeshID, MeshID> element_to_volume_map;
+    for (const auto volume : mesh_manager->volumes()) {
+      for (const auto element : mesh_manager->get_volume_elements(volume)) {
+        element_to_volume_map[element] = volume;
+      }
+    }
+    // Add the implicit complement to the map so that we can tally segments in the implicit complement as well
+    element_to_volume_map.emplace(ID_NONE, ID_NONE); // implicit complement has no ID and no elements so we set {ID_NONE, ID_NONE}
+
+    const Position start {-25.0, 0.0, 0.0};
+    const Position end {25.0, 0.0, 0.0};
+    const double expected_full_track_length = (end - start).length();
+
+    const std::vector<std::pair<MeshID, double>> expected_full_track_lengths {
+      {ID_NONE, 5.0}, // Outside
+      {1, 7.5}, // Volume 1
+      {2, 5.0}, // Interior Volume 2
+      {1, 15.0}, // Volume 1
+      {ID_NONE, 5.0}, // Cavity
+      {1, 7.5}, // Volume 1
+      {ID_NONE, 5.0} // Outside
+    };
+
+    SECTION("Explicit volumes")
+    {
+      // EXPLICIT_VOLUMES is the default and excludes all implicit-complement lengths.
+      const auto explicit_segments = xdg->segments(start, end);
+
+      double explicit_track_length = 0.0;
+      for (const auto& [element, length] : explicit_segments) {
+        REQUIRE(element != ID_NONE);
+        explicit_track_length += length;
+      }
+
+      REQUIRE_THAT(explicit_track_length, Catch::Matchers::WithinAbs(35.0, 1e-10));
+    }
+
+    SECTION("Full track")
+    {
+      const auto full_segments = xdg->segments(start, end, SegmentCoverage::FULL_TRACK);
+      std::vector<std::pair<MeshID, double>> full_track_lengths;
+      double total_track_length = 0.0;
+      for (const auto& [element, length] : full_segments) {
+        const MeshID volume = element_to_volume_map.at(element);
+        if (!full_track_lengths.empty() && full_track_lengths.back().first == volume) {
+          full_track_lengths.back().second += length;
+        } else {
+          full_track_lengths.push_back({volume, length});
+        }
+        total_track_length += length;
+      }
+
+      // Check the individual segment lengths against the expected
+      REQUIRE(full_track_lengths.size() == expected_full_track_lengths.size());
+      for (std::size_t i = 0; i < expected_full_track_lengths.size(); ++i) {
+        REQUIRE(full_track_lengths[i].first == expected_full_track_lengths[i].first);
+        REQUIRE_THAT(full_track_lengths[i].second, Catch::Matchers::WithinAbs(expected_full_track_lengths[i].second, 1e-10));
+      }
+
+      // Check the total track length against the expected
+      REQUIRE_THAT(total_track_length, Catch::Matchers::WithinAbs(expected_full_track_length, 1e-10));
+    }
   }
 }
