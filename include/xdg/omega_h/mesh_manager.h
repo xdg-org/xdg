@@ -1,9 +1,10 @@
 #ifndef XDG_OMEGA_H_MESH_MANAGER_H
 #define XDG_OMEGA_H_MESH_MANAGER_H
 
-#include <array>
 #include <map>
 #include <memory>
+#include <string>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -16,6 +17,13 @@
 
 namespace xdg {
 
+//! \brief How the volumes of an Omega_h mesh are identified
+enum class ClassificationMode {
+  UNSET,            //!< init() has not been called yet
+  EXPLICIT_VOLUMES, //!< regions carry class_id tags or aka subdomain block in exodus
+  SINGLE_VOLUME     //!< no classification; the whole mesh is one volume
+};
+
 //! \brief Mesh manager backed by the Omega_h simplex mesh library.
 class OmegaHMeshManager : public MeshManager {
 public:
@@ -27,13 +35,14 @@ public:
   void load_file(const std::string &file_path) override;
   void init() override;
 
-  // TODO: I will have to implement this one.
-  void parse_metadata() override {
-    fatal_error("Metadata parsing capability is not implemented yet");
-  };
+  //! \brief Assign material and boundary condition metadata from the
+  //! Exodus element block and side set names
+  //! this is much similar to the LibMesh implementation
+  void parse_metadata() override;
 
   int num_volumes() const override { return volumes_.size(); }
   int num_surfaces() const override { return surfaces_.size(); }
+
   int num_ents_of_dimension(int dim) const override {
     switch (dim) {
     case 3:
@@ -51,17 +60,9 @@ public:
 
   int num_volume_elements() const override { return num_elements_; }
 
-  int num_volume_faces(MeshID volume) const override {
-    int count = 0;
-    for (auto surface : get_volume_surfaces(volume)) {
-      count += num_surface_faces(surface);
-    }
-    return count;
-  }
+  int num_volume_faces(MeshID volume) const override;
 
-  int num_surface_faces(MeshID surface) const override {
-    return get_surface_faces(surface).size();
-  }
+  int num_surface_faces(MeshID surface) const override;
 
   int num_vertices() const override;
 
@@ -119,18 +120,37 @@ public:
   Omega_h::Mesh *mesh() { return mesh_.get(); }
   const Omega_h::Mesh *mesh() const { return mesh_.get(); }
 
+  ClassificationMode classification_mode() const { return classification_mode_; }
+
 private:
+  using InterfacePair = std::pair<MeshID, MeshID>;
+
+  //! \brief Read an Exodus file that has no side sets. Omega_h's own reader
+  //! aborts on these files, so the element blocks are read here instead.
+  void read_exodus_without_side_sets(int exodus_file);
+
   //! \brief Whether the mesh carries volume and surface classification tags
   bool has_classification() const;
 
-  //! \brief Populate volumes_ and surfaces_ from the classification tags
-  void discover_geometry();
+  //! \brief Assign every region to a volume and populate volumes_ and
+  //! volume_elements_
+  void discover_volumes();
 
-  //! \brief Treat the whole mesh as a single volume bounded by its exposed
-  //! faces
-  void discover_single_volume();
+  //! \brief Group faces by the pair of volumes on either side of them.
+  //! Faces between two regions of the same volume are skipped and exterior
+  //! faces are paired with ID_NONE.
+  void discover_surface_elements();
 
-  //! \brief Assign the parent volumes (forward/reverse senses) of each surface
+  //! \brief Record which discovered interfaces the faces of each explicit
+  //! side set belong to
+  void map_sidesets_to_discovered_interfaces();
+
+  //! \brief Create surfaces from side sets (split by interface when a side set
+  //! spans more than one) and from interfaces not covered by any side set
+  void create_surfaces_from_sidesets_and_interfaces();
+
+  //! \brief Orient every surface face so its normal points out of the
+  //! surface's forward volume
   void determine_surface_senses();
 
   //! \brief Map element and vertex ID spaces into contiguous index spaces
@@ -142,12 +162,42 @@ private:
 
   std::unique_ptr<Omega_h::Mesh> mesh_;
 
+  ClassificationMode classification_mode_ {ClassificationMode::UNSET};
+
   //! Cached derived arrays/adjacencies
   Omega_h::Reals coords_;
   Omega_h::LOs elem_verts_;
   Omega_h::LOs face_verts_;
   Omega_h::Adj region_to_face_;
   Omega_h::Adj face_to_region_;
+
+  //! Volume ID of each region (indexed by region)
+  std::vector<MeshID> region_volumes_;
+
+  //! Regions belonging to each volume
+  std::unordered_map<MeshID, std::vector<MeshID>> volume_elements_;
+
+  //! Faces on each discovered volume interface, keyed by the pair of volumes
+  //! on either side (ID_NONE for the exterior of the mesh)
+  std::map<InterfacePair, std::vector<MeshID>> interface_faces_;
+
+  //! IDs of the explicit side sets in the mesh
+  std::map<MeshID, std::string> sideset_names_;
+
+  //! Faces of each side set, grouped by the interface they belong to
+  std::map<MeshID, std::map<InterfacePair, std::vector<MeshID>>>
+      sideset_interface_faces_;
+
+  //! Surfaces created from each side set (more than one when a side set
+  //! spans several interfaces)
+  std::map<MeshID, std::vector<MeshID>> sideset_surfaces_;
+
+  //! Faces belonging to each surface
+  std::unordered_map<MeshID, std::vector<MeshID>> surface_faces_;
+
+  //! Whether a face's stored vertex order must be reversed so that its
+  //! normal points out of its surface's forward volume (indexed by face)
+  std::vector<bool> face_flipped_;
 
   //! Mapping of surfaces to the volumes on either side. Volumes are ordered
   //! based on their sense with respect to the surface triangles
