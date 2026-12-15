@@ -94,13 +94,11 @@ jobs:
         if: ${{ matrix.omega_h }}
         shell: bash
         run: |
+          # pinned releases: the cache keys below are derived from these SHAs,
+          # so bumping a tag here also invalidates the corresponding cache
           cd ~
-          git clone https://github.com/SCOREC/omega_h.git
-          cd omega_h
-          git checkout master
-          cd ~
-          git clone https://github.com/sandialabs/seacas.git 
-          
+          git clone --branch scorec-v11.2.0 --depth 1 https://github.com/SCOREC/omega_h.git
+          git clone --branch v2026-08-11 --depth 1 https://github.com/sandialabs/seacas.git
 
       - name: OpenMP Environment Variables
         run: |
@@ -203,7 +201,6 @@ jobs:
           # before building omega_h we need to compile seacas on which omega_h depends
           # for interacting with exodus mesh API
           cd ~/seacas
-          git checkout v2026-08-11
           mkdir build
           cd build
           cmake .. \
@@ -222,7 +219,6 @@ jobs:
         shell: bash
         run: |
           cd ~/omega_h
-          git checkout scorec-v11.2.0
           mkdir build
           cd build
           cmake .. \
