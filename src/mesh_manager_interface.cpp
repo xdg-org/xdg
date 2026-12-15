@@ -206,7 +206,7 @@ MeshManager::next_element(MeshID current_element,
   const int num_faces = element_face_accessor->num_faces();
   for (int i = 0; i < num_faces; i++) {
     // Intersect the face. If no intersection is recorded, skip checking subfaces.
-    const auto result = intersect_elem_face(r, u, *element_face_accessor, i, false);
+    const auto result = intersect_elem_face(r, u, *element_face_accessor, i, -1e-10, false);
     if (!result.hit) continue;
 
     // If the element has subfaces we need to figure out which face is composed of
@@ -223,7 +223,7 @@ MeshManager::next_element(MeshID current_element,
         for (int sf = 0; sf < num_subfaces; ++sf) {
           const auto [subelement, adjacent_face] = this->adjacent_subelement(current_element, i, sf);
           const auto subelement_face_accessor = ElementFaceAccessor::create(this, subelement);
-          const auto sub_result = intersect_elem_face(r, u, *subelement_face_accessor, adjacent_face, true);
+          const auto sub_result = intersect_elem_face(r, u, *subelement_face_accessor, adjacent_face, -1e-10, true);
           if (sub_result.hit) {
             candidates.push_back({subelement, 
                                   std::max(0.0, sub_result.distance), 
