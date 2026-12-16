@@ -60,7 +60,8 @@ const std::array<ExpectedVertexCoordinate, 21> SAMPLE_COORDINATES = {{
 
 TEMPLATE_TEST_CASE("Test Mesh Without Geometry", "[mesh]",
                    MOAB_Interface,
-                   LibMesh_Interface)
+                   LibMesh_Interface,
+                   OmegaH_Interface)
 {
   constexpr auto mesh_backend = TestType::value;
 

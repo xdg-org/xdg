@@ -81,6 +81,15 @@ foreach(test ${TEST_NAMES})
         EXTRA_ARGS "--reporter;console;--out=/dev/stdout")
 endforeach()
 
+# fatal_error() exits the process, so the Omega_h hex mesh rejection is
+# checked by looking for the error message instead of through Catch2
+if (TARGET test_omega_h)
+    add_test(NAME test_omega_h::rejects_hex_meshes
+             COMMAND test_omega_h "Omega_h Rejects Hex Meshes")
+    set_tests_properties(test_omega_h::rejects_hex_meshes PROPERTIES
+                         PASS_REGULAR_EXPRESSION "Hex meshes not supported with Omega_h backend")
+endif()
+
 if (TARGET test_overlap_check)
     target_sources(test_overlap_check PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../tools/overlap.cpp)
     target_include_directories(test_overlap_check PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../tools)

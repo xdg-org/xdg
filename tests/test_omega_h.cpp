@@ -1,7 +1,9 @@
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <memory>
 #include <numeric>
+#include <set>
 
 #include <catch2/catch_template_test_macros.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -26,7 +28,7 @@ TEST_CASE("Test Omega_h Initialization") {
   mesh_manager->init();
 
   REQUIRE(mesh_manager->num_volumes() == 5);
-  REQUIRE(mesh_manager->num_surfaces() == 13);
+  REQUIRE(mesh_manager->num_surfaces() == 15);
 
   // init() already builds the implicit complement, so it should be counted
   REQUIRE(mesh_manager->implicit_complement() != ID_NONE);
@@ -41,6 +43,105 @@ TEST_CASE("Test Omega_h Initialization") {
     auto senses = mesh_manager->surface_senses(surface);
     REQUIRE((senses.first == volume || senses.second == volume));
   }
+}
+
+TEST_CASE("Omega_h Implicit Interface Discovery", "[omega_h][surfaces]") {
+  std::unique_ptr<MeshManager> mesh_manager =
+      std::make_unique<OmegaHMeshManager>();
+  mesh_manager->load_file("pincell-implicit.exo");
+  mesh_manager->init();
+
+  // The model has 12 explicit side sets (IDs 7-18) and three interfaces
+  // without a side set, which must become three separate surfaces with
+  // generated IDs rather than a single surface with an invalid ID. These
+  // match the surfaces the libMesh backend creates for this model.
+  const std::map<MeshID, int> expected_face_counts = {
+    {1, 928}, {2, 176}, {3, 1296},
+    {7, 1040}, {8, 1040}, {9, 1040}, {10, 1040}, {11, 1040}, {12, 1040},
+    {13, 1272}, {14, 1272}, {15, 1272}, {16, 1272}, {17, 1272}, {18, 1272}};
+
+  REQUIRE(mesh_manager->num_surfaces() == expected_face_counts.size());
+  for (auto surface : mesh_manager->surfaces()) {
+    REQUIRE(surface != ID_NONE);
+    REQUIRE(expected_face_counts.count(surface) == 1);
+    REQUIRE(mesh_manager->num_surface_faces(surface) == expected_face_counts.at(surface));
+  }
+
+  // the implicit interfaces separate distinct pairs of volumes
+  const MeshID ipc = mesh_manager->implicit_complement();
+  auto check_senses = [&](MeshID surface, MeshID forward, MeshID reverse) {
+    auto senses = mesh_manager->surface_senses(surface);
+    REQUIRE(senses.first == forward);
+    REQUIRE(senses.second == reverse);
+  };
+  check_senses(1, 1, 2);
+  check_senses(2, 1, 6);
+  check_senses(3, 2, 6);
+  for (MeshID surface = 7; surface <= 12; ++surface) check_senses(surface, 5, 6);
+  for (MeshID surface = 13; surface <= 18; ++surface) check_senses(surface, 5, ipc);
+
+  // no face belongs to more than one surface
+  std::set<MeshID> seen_faces;
+  for (auto surface : mesh_manager->surfaces()) {
+    for (auto face : mesh_manager->get_surface_faces(surface)) {
+      REQUIRE(seen_faces.insert(face).second);
+    }
+  }
+}
+
+TEST_CASE("Omega_h Surface Face Orientation", "[omega_h][surfaces]") {
+  std::unique_ptr<MeshManager> mesh_manager =
+      std::make_unique<OmegaHMeshManager>();
+  mesh_manager->load_file("pincell-implicit.exo");
+  mesh_manager->init();
+
+  // build a lookup of which volume each element belongs to
+  std::map<MeshID, MeshID> element_volume;
+  for (auto volume : mesh_manager->volumes()) {
+    for (auto element : mesh_manager->get_volume_elements(volume)) {
+      element_volume[element] = volume;
+    }
+  }
+
+  // every surface face must be wound so that its normal points out of the
+  // surface's forward volume, whichever way Omega_h stores the face
+  for (auto surface : mesh_manager->surfaces()) {
+    MeshID forward = mesh_manager->surface_senses(surface).first;
+    for (auto face : mesh_manager->get_surface_faces(surface)) {
+      auto face_verts = mesh_manager->face_vertices(face);
+      auto coords = mesh_manager->face_vertex_coordinates(face);
+      Vertex normal = (coords[1] - coords[0]).cross(coords[2] - coords[0]);
+
+      // find the element on the forward side of the face
+      MeshID element = mesh_manager->get_boundary_face_element(face);
+      if (element_volume.at(element) != forward) {
+        for (int i = 0; i < 4; ++i) {
+          MeshID neighbor = mesh_manager->adjacent_element(element, i);
+          if (neighbor != ID_NONE && element_volume.at(neighbor) == forward) {
+            element = neighbor;
+            break;
+          }
+        }
+      }
+      REQUIRE(element_volume.at(element) == forward);
+
+      // the element vertex not on the face lies behind the face normal
+      for (auto vertex : mesh_manager->element_connectivity(element)) {
+        if (std::find(face_verts.begin(), face_verts.end(), vertex) != face_verts.end()) continue;
+        auto opposite = mesh_manager->vertex_coordinates(vertex);
+        REQUIRE(normal.dot(opposite - coords[0]) < 0.0);
+      }
+    }
+  }
+}
+
+TEST_CASE("Omega_h Rejects Hex Meshes", "[.omega_h_hex_rejection]") {
+  // fatal_error() exits the process, so this hidden test is run by CTest,
+  // which checks for the error message (see tests/CMakeLists.txt)
+  std::unique_ptr<MeshManager> mesh_manager =
+      std::make_unique<OmegaHMeshManager>();
+  mesh_manager->load_file("regularized_hex_mesh.exo");
+  FAIL("Loading a hex mesh with the Omega_h backend should have failed");
 }
 
 TEST_CASE("Omega_h Volume Elements") {
@@ -175,14 +276,11 @@ TEMPLATE_TEST_CASE("Test BVH Build Omega_h", "[omega_h][bvh]",
 
   REQUIRE(mesh_manager->num_volume_elements() == 93170)  ;
   REQUIRE(mesh_manager->num_volumes() == 5);
-  REQUIRE(mesh_manager->num_surfaces() == 13);
+  REQUIRE(mesh_manager->num_surfaces() == 15);
 
   DYNAMIC_SECTION(fmt::format("Backend = {}", rt_backend)) {
     check_ray_tracer_supported( rt_backend); // skip if backend not enabled at configuration time
     auto rti = create_raytracer(rt_backend);
-
-    auto volume_surfaces = mesh_manager->get_volume_surfaces(mesh_manager->volumes().front());
-    std::cout<<"number of surfaces in this volume is "<<volume_surfaces.size();
 
     for (const auto &volume : mesh_manager->volumes()){
       rti->register_volume(mesh_manager, volume);
@@ -222,8 +320,15 @@ TEMPLATE_TEST_CASE("Test Ray Fire Omega_h (all built backends)",
     hit = xdg->ray_fire(volume, origin, dir);
     REQUIRE_THAT(hit.first, Catch::Matchers::WithinAbs(22.0, 1e-6));
 
+    // the origin lies in the fuel (volume 1), not in volume 6
     origin = {0.0, 0.0, 0.0};
+    REQUIRE(xdg->point_in_volume(1, origin));
+    REQUIRE_FALSE(xdg->point_in_volume(volume, origin));
+    REQUIRE(xdg->find_volume(origin, dir) == 1);
+
+    origin = {10.0, 0.0, 0.0};
     REQUIRE(xdg->point_in_volume(volume, origin));
+    REQUIRE(xdg->find_volume(origin, dir) == volume);
   }
 }
 

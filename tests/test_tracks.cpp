@@ -146,7 +146,8 @@ TEST_CASE("Test Random Jezebel Quad Tally Segments")
 
 TEMPLATE_TEST_CASE("Test Single-Tet Glancing Vertex Intersection Tracks", "[tracks]",
                    MOAB_Interface,
-                   LibMesh_Interface)
+                   LibMesh_Interface,
+                   OmegaH_Interface)
 {
   constexpr auto mesh_backend = TestType::value;
 
@@ -223,7 +224,8 @@ TEMPLATE_TEST_CASE("Test Single-Tet Glancing Vertex Intersection Tracks", "[trac
 
 TEMPLATE_TEST_CASE("Test Single-Tet Vertex Intersection Tracks", "[tracks]",
                    MOAB_Interface,
-                   LibMesh_Interface)
+                   LibMesh_Interface,
+                   OmegaH_Interface)
 {
   constexpr auto mesh_backend = TestType::value;
 
