@@ -94,7 +94,7 @@ inline ElemFaceIntersectResult intersect_elem_face(const Position& r, const Posi
   if (!result.hit) return {false, -INFTY, 0.0};
   if (exiting_dot < 0.0) return {false, -INFTY, 0.0};
 
-  return {true, result.t, exiting_dot};
+  return {true, std::max(result.t, 0.0), exiting_dot};
 }
 } // namespace xdg
 

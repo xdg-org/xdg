@@ -226,7 +226,7 @@ MeshManager::next_element(MeshID current_element,
           const auto sub_result = intersect_elem_face(r, u, *subelement_face_accessor, adjacent_face, -1e-10, true);
           if (sub_result.hit) {
             candidates.push_back({subelement, 
-                                  std::max(0.0, sub_result.distance), 
+                                  sub_result.distance, 
                                   sub_result.exiting_dot});
           }
         }
@@ -234,7 +234,7 @@ MeshManager::next_element(MeshID current_element,
     } else {
       // If there are no subfaces, we can just push back the adjacent element.
       candidates.push_back({this->adjacent_element(current_element, i),
-                            std::max(0.0, result.distance),
+                            result.distance,
                             result.exiting_dot});
     }
   }
