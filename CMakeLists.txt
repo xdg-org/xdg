@@ -66,6 +66,17 @@ if (NOT MOAB_USE_HDF5)
 endif()
 endif()
 
+#===============================================================================
+# MFEM
+#===============================================================================
+if (XDG_ENABLE_MFEM)
+  find_package(MFEM REQUIRED HINTS ${MFEM_DIR})
+if (NOT MFEM_FOUND)
+    message(FATAL_ERROR "MFEM package was not found")
+  endif()
+  message(STATUS "Found MFEM ${MFEM_VERSION} at ${MFEM_DIR}")
+endif()
+
 if (XDG_ENABLE_EMBREE)
   # find Embree for CPU ray tracing
 
@@ -203,10 +214,11 @@ endif()
 
 
 # Ensure at least one mesh backend is enabled
-if (NOT XDG_ENABLE_MOAB AND NOT XDG_ENABLE_LIBMESH)
+if (NOT XDG_ENABLE_MOAB AND NOT XDG_ENABLE_LIBMESH AND NOT XDG_ENABLE_MFEM)
   message(FATAL_ERROR
     "No mesh backend enabled. Enable at least one of:\n"
     "  -DXDG_ENABLE_MOAB=ON\n"
+    "  -DXDG_ENABLE_MFEM=ON\n"
     "  -DXDG_ENABLE_LIBMESH=ON")
 endif()
 
@@ -296,6 +308,13 @@ list(APPEND xdg_sources
 src/moab/mesh_manager.cpp
 src/moab/direct_access.cpp
 src/moab/metadata.cpp
+)
+endif()
+
+if (XDG_ENABLE_MFEM)
+list(APPEND xdg_sources
+# MFEM
+src/mfem/mesh_manager.cpp
 )
 endif()
 
@@ -397,6 +416,10 @@ if (XDG_ENABLE_LIBMESH)
   target_compile_definitions(xdg PUBLIC XDG_ENABLE_LIBMESH)
 endif()
 
+if (XDG_ENABLE_MFEM)
+  target_compile_definitions(xdg PUBLIC XDG_ENABLE_MFEM)
+endif()
+
 if (XDG_ENABLE_EMBREE)
   target_compile_definitions(xdg PUBLIC XDG_ENABLE_EMBREE)
 endif()
@@ -455,6 +478,10 @@ endif()
 
 if (XDG_ENABLE_MOAB)
   target_link_libraries(xdg PRIVATE MOAB)
+endif()
+
+if (XDG_ENABLE_MFEM)
+  target_link_libraries(xdg PRIVATE mfem)
 endif()
 
 #=================================================================
