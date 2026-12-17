@@ -23,7 +23,7 @@
         "CMAKE_CXX_COMPILER": "clang++"
       },
       "environment": {
-        "LLVM_CXX_FLAGS": "-fopenmp"
+        "LLVM_CXX_FLAGS": "-fopenmp -frtlib-add-rpath"
       }
     },
     {
