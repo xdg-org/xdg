@@ -47,6 +47,10 @@ if (XDG_ENABLE_MOAB AND XDG_BUILD_TOOLS)
     list(APPEND TEST_NAMES test_overlap_check)
 endif()
 
+if (XDG_ENABLE_OMEGA_H)
+    list(APPEND TEST_NAMES test_omega_h)
+endif ()
+
 foreach(test ${TEST_NAMES})
     add_executable(${test} test_main.cpp ${test}.cpp)
     target_link_libraries(${test} PRIVATE xdg fmt::fmt Catch2::Catch2)
@@ -65,6 +69,10 @@ foreach(test ${TEST_NAMES})
     if (XDG_ENABLE_CUBQL)
       target_link_libraries(${test} PRIVATE cuBQL)
     endif()
+    if (XDG_ENABLE_OMEGA_H)
+        target_link_libraries(${test} PRIVATE Omega_h::omega_h)
+    endif ()
+
     set_target_properties(${test} PROPERTIES
                                   BUILD_RPATH "$<TARGET_FILE_DIR:xdg>")
     catch_discover_tests(${test}
@@ -73,6 +81,15 @@ foreach(test ${TEST_NAMES})
         TEST_PREFIX "${test}::"
         EXTRA_ARGS "--reporter;console;--out=/dev/stdout")
 endforeach()
+
+# fatal_error() exits the process, so the Omega_h hex mesh rejection is
+# checked by looking for the error message instead of through Catch2
+if (TARGET test_omega_h)
+    add_test(NAME test_omega_h::rejects_hex_meshes
+             COMMAND test_omega_h "Omega_h Rejects Hex Meshes")
+    set_tests_properties(test_omega_h::rejects_hex_meshes PROPERTIES
+                         PASS_REGULAR_EXPRESSION "Hex meshes not supported with Omega_h backend")
+endif()
 
 if (TARGET test_overlap_check)
     target_sources(test_overlap_check PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../tools/overlap.cpp)

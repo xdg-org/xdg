@@ -27,7 +27,10 @@ TEMPLATE_PRODUCT_TEST_CASE("XDG Factory Creation", "[xdg][factory]",
                             (MOAB_Interface, CuBQL_Raytracer),
                             (LibMesh_Interface, Embree_Raytracer),
                             (LibMesh_Interface, GPRT_Raytracer),
-                            (LibMesh_Interface, CuBQL_Raytracer))) {
+                            (LibMesh_Interface, CuBQL_Raytracer),
+                            (OmegaH_Interface, Embree_Raytracer),
+                            (OmegaH_Interface, GPRT_Raytracer),
+                            (OmegaH_Interface, CuBQL_Raytracer))) {
   using MeshTag = typename TestType::first_type;
   using RayTag = typename TestType::second_type;
   constexpr auto mesh_backend = MeshTag::value;
@@ -77,6 +80,12 @@ TEMPLATE_PRODUCT_TEST_CASE("XDG Factory Creation", "[xdg][factory]",
         REQUIRE(std::dynamic_pointer_cast<LibMeshManager>(xdg->mesh_manager()) != nullptr);
         break;
       #endif
+
+      #ifdef XDG_ENABLE_OMEGA_H
+      case MeshLibrary::OMEGA_H:
+        REQUIRE(std::dynamic_pointer_cast<OmegaHMeshManager>(xdg->mesh_manager()) != nullptr);
+        break;
+      #endif
     }
   }
 }
@@ -88,7 +97,10 @@ TEMPLATE_PRODUCT_TEST_CASE("XDG Constructor", "[xdg][constructor]",
                             (MOAB_Interface, CuBQL_Raytracer),
                             (LibMesh_Interface, Embree_Raytracer),
                             (LibMesh_Interface, GPRT_Raytracer),
-                            (LibMesh_Interface, CuBQL_Raytracer))) {
+                            (LibMesh_Interface, CuBQL_Raytracer),
+                            (OmegaH_Interface, Embree_Raytracer),
+                            (OmegaH_Interface, GPRT_Raytracer),
+                            (OmegaH_Interface, CuBQL_Raytracer))) {
   using MeshTag = typename TestType::first_type;
   using RayTag = typename TestType::second_type;
   constexpr auto mesh_backend = MeshTag::value;
@@ -135,6 +147,12 @@ TEMPLATE_PRODUCT_TEST_CASE("XDG Constructor", "[xdg][constructor]",
         REQUIRE(std::dynamic_pointer_cast<LibMeshManager>(xdg->mesh_manager()) != nullptr);
         break;
       #endif
+
+      #ifdef XDG_ENABLE_OMEGA_H
+      case MeshLibrary::OMEGA_H:
+        REQUIRE(std::dynamic_pointer_cast<OmegaHMeshManager>(xdg->mesh_manager()) != nullptr);
+        break;
+      #endif
     }
   }
 }
@@ -146,7 +164,10 @@ TEMPLATE_PRODUCT_TEST_CASE("XDG Query API", "[xdg][queries][rayfire][point_in_vo
                             (MOAB_Interface, CuBQL_Raytracer),
                             (LibMesh_Interface, Embree_Raytracer),
                             (LibMesh_Interface, GPRT_Raytracer),
-                            (LibMesh_Interface, CuBQL_Raytracer))) {
+                            (LibMesh_Interface, CuBQL_Raytracer),
+                            (OmegaH_Interface, Embree_Raytracer),
+                            (OmegaH_Interface, GPRT_Raytracer),
+                            (OmegaH_Interface, CuBQL_Raytracer))) {
   using MeshTag = typename TestType::first_type;
   using RayTag = typename TestType::second_type;
   constexpr auto mesh_backend = MeshTag::value;

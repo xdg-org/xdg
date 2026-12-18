@@ -45,6 +45,7 @@ inline XDGBackendFixture make_xdg_backend_fixture(
 
 using MOAB_Interface = std::integral_constant<MeshLibrary, MeshLibrary::MOAB>;
 using LibMesh_Interface = std::integral_constant<MeshLibrary, MeshLibrary::LIBMESH>;
+using OmegaH_Interface = std::integral_constant<MeshLibrary, MeshLibrary::OMEGA_H>;
 
 using Embree_Raytracer = std::integral_constant<RTLibrary, RTLibrary::EMBREE>;
 using GPRT_Raytracer = std::integral_constant<RTLibrary, RTLibrary::GPRT>;
@@ -110,6 +111,13 @@ inline bool mesh_library_available(xdg::MeshLibrary mesh) {
     #else
       return false;
     #endif
+
+    case xdg::MeshLibrary::OMEGA_H:
+    #ifdef XDG_ENABLE_OMEGA_H
+      return true;
+    #else
+      return false;
+    #endif
   }
 
   return false;
@@ -139,6 +147,11 @@ create_mesh_manager(xdg::MeshLibrary mesh) {
   #ifdef XDG_ENABLE_LIBMESH
   if (mesh == xdg::MeshLibrary::LIBMESH)
     return std::make_unique<xdg::LibMeshManager>();
+  #endif
+
+  #ifdef XDG_ENABLE_OMEGA_H
+  if (mesh == xdg::MeshLibrary::OMEGA_H)
+    return std::make_unique<xdg::OmegaHMeshManager>();
   #endif
 
   return nullptr;
