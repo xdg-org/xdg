@@ -28,6 +28,9 @@
 #include "xdg/xdg.h"
 #include "xdg/embree/ray_tracer.h"
 
+#include "util.h"
+#include "../tools/walk_elements.h"
+
 using namespace xdg;
 
 struct TetAMRMesh {
@@ -294,5 +297,60 @@ TEMPLATE_TEST_CASE("Test libMesh AMR Mesh", "[libmesh][amr]",
         REQUIRE_THAT(results_bw_3[AMRMesh::valid_segments_3.size() - i - 1].second, Catch::Matchers::WithinAbs(AMRMesh::valid_segments_3[i], 1e-6));
       }
     }
+  } // DYNAMIC_SECTION
+}
+
+TEMPLATE_TEST_CASE("Test AMR Mesh Random Walk", 
+                   "[walk_elements][libmesh][amr]",
+                   TetAMRMesh,
+                   HexAMRMesh)
+{
+  using AMRMesh = TestType;
+  std::string filename {AMRMesh::filename};
+
+  const libMesh::Point bottom_left = {0.0, 0.0, 1.0};
+  const libMesh::Point top_right = {2.0, 1.0, 2.0};
+
+  DYNAMIC_SECTION("Mesh: " << filename) {
+    auto mesh = std::make_unique<libMesh::Mesh>(*XDGConfig::config().libmesh_comm(), 3);
+    mesh->read(filename);
+
+    mesh->allow_renumbering(false);
+    libMesh::MeshRefinement mesh_refinement((*mesh.get()));
+
+    // Apply AMR to the mesh two times. There doesn't appear to be a way to store
+    // AMR connectivity in Exodus output, so we need to generate it here
+    for (int i = 0; i < 2; ++i) {
+      for (libMesh::Elem * elem : mesh->active_element_ptr_range()) {
+        const auto & va = elem->vertex_average();
+        bool refine = true;
+        for (int coord = 0; coord < 3; ++coord) {
+          refine &= va(coord) >= bottom_left(coord) && va(coord) < top_right(coord);
+        }
+        if (refine) {
+          elem->set_refinement_flag(libMesh::Elem::RefinementState::REFINE);
+        }
+      }
+
+      mesh_refinement.refine_and_coarsen_elements();
+      mesh_refinement.clean_refinement_flags();
+    }
+    mesh->prepare_for_use();
+
+    auto mesh_manager = std::make_shared<xdg::LibMeshManager>(mesh.get());
+    REQUIRE(mesh_manager->mesh_library() == MeshLibrary::LIBMESH);
+    mesh_manager->init();
+    mesh_manager->parse_metadata();
+    auto xdg = std::make_shared<xdg::XDG>(mesh_manager);
+    xdg->prepare_raytracer();
+
+    WalkElementsContext context;
+    context.xdg_ = xdg;
+    context.n_threads_ = 1;
+    context.n_particles_ = 9000;
+    context.mean_free_path_ = 1.0;
+    context.verbose_ = false;
+    context.quiet_ = true;
+    walk_elements(context);
   } // DYNAMIC_SECTION
 }
