@@ -204,40 +204,50 @@ MeshManager::next_element(MeshID current_element,
 
   const auto element_face_accessor = ElementFaceAccessor::create(this, current_element);
   const int num_faces = element_face_accessor->num_faces();
-  for (int i = 0; i < num_faces; i++) {
-    // Intersect the face. If no intersection is recorded, skip checking subfaces.
-    const auto result = intersect_elem_face(r, u, *element_face_accessor, i, -1e-10, false);
-    if (!result.hit) continue;
 
-    // If the element has subfaces we need to figure out which face is composed of
-    // multiple subfaces. Then, we resolve which subface we're entering into.
-    if (element_face_accessor->has_sub_faces()) {
-      const int num_subfaces = element_face_accessor->num_sub_faces(i);
-      // This face isn't split, so we can just push back into the candidates vector.
-      if (num_subfaces == 1) {
-        candidates.push_back({this->adjacent_element(current_element, i),
-                              std::max(0.0, result.distance),
-                              result.exiting_dot});
-      } else {
-        // This face has subfaces.
-        for (int sf = 0; sf < num_subfaces; ++sf) {
-          const auto [subelement, adjacent_face] = this->adjacent_subelement(current_element, i, sf);
-          const auto subelement_face_accessor = ElementFaceAccessor::create(this, subelement);
-          const auto sub_result = intersect_elem_face(r, u, *subelement_face_accessor, adjacent_face, -1e-10, true);
-          if (sub_result.hit) {
-            candidates.push_back({subelement, 
-                                  sub_result.distance, 
-                                  sub_result.exiting_dot});
+  // collect the faces the ray exits through at a distance of at least t_min
+  auto collect_candidates = [&](double t_min) {
+    for (int i = 0; i < num_faces; i++) {
+      // Intersect the face. If no intersection is recorded, skip checking subfaces.
+      const auto result = intersect_elem_face(r, u, *element_face_accessor, i, t_min, false);
+      if (!result.hit) continue;
+
+      // If the element has subfaces we need to figure out which face is composed of
+      // multiple subfaces. Then, we resolve which subface we're entering into.
+      if (element_face_accessor->has_sub_faces()) {
+        const int num_subfaces = element_face_accessor->num_sub_faces(i);
+        // This face isn't split, so we can just push back into the candidates vector.
+        if (num_subfaces == 1) {
+          candidates.push_back({this->adjacent_element(current_element, i),
+                                std::max(0.0, result.distance),
+                                result.exiting_dot});
+        } else {
+          // This face has subfaces.
+          for (int sf = 0; sf < num_subfaces; ++sf) {
+            const auto [subelement, adjacent_face] = this->adjacent_subelement(current_element, i, sf);
+            const auto subelement_face_accessor = ElementFaceAccessor::create(this, subelement);
+            const auto sub_result = intersect_elem_face(r, u, *subelement_face_accessor, adjacent_face, t_min, true);
+            if (sub_result.hit) {
+              candidates.push_back({subelement,
+                                    sub_result.distance,
+                                    sub_result.exiting_dot});
+            }
           }
         }
+      } else {
+        // If there are no subfaces, we can just push back the adjacent element.
+        candidates.push_back({this->adjacent_element(current_element, i),
+                              result.distance,
+                              result.exiting_dot});
       }
-    } else {
-      // If there are no subfaces, we can just push back the adjacent element.
-      candidates.push_back({this->adjacent_element(current_element, i),
-                            result.distance,
-                            result.exiting_dot});
     }
-  }
+  };
+
+  collect_candidates(-1e-10);
+  // A point just outside this element, though within point location's tolerance, that
+  // leaves at a grazing angle has its exit face behind it, further back than the tolerance
+  // above. Take that face at distance zero, so the walk carries on across it.
+  if (candidates.empty()) collect_candidates(-INFTY);
 
   if (candidates.empty()) return {ID_NONE, INFTY};
 
