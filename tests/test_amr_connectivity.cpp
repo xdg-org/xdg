@@ -29,22 +29,22 @@
 #include "xdg/embree/ray_tracer.h"
 
 #include "util.h"
-#include "../tools/walk_elements.h"
+#include "walk_elements.h"
 
 using namespace xdg;
 
 struct TetAMRMesh {
   static constexpr std::string_view filename = "amr_mesh_tet.exo";
-  static constexpr int num_elements_total = 6352; 
-  static constexpr int num_faces_vol1 = 768; 
-  static constexpr int num_faces_ipc = 1103; 
+  static constexpr int num_elements_total = 6352;
+  static constexpr int num_faces_vol1 = 768;
+  static constexpr int num_faces_ipc = 1103;
   // the volume of an element sampled at (0.25, 0.25, 0.25)
-  static constexpr double h0_elem_volume = 0.020833333; 
+  static constexpr double h0_elem_volume = 0.020833333;
   // the volume of an element sampled at (0.125, 0.125, 0.875)
   static constexpr double h1_elem_volume = h0_elem_volume / 8.0;
   // the volume of an element sampled at (0.0625, 0.0625, 1.0625)
   static constexpr double h2_elem_volume = h1_elem_volume / 8.0;
-  // the id of the subface intersected by a ray fired from (0.0625, 0.0625, -1.0) 
+  // the id of the subface intersected by a ray fired from (0.0625, 0.0625, -1.0)
   // along (0.0, 0.0, 1.0) (entering volume 1). This lands on an edge between
   // two triangular subfaces, hence there are two valid results.
   static constexpr std::array<MeshID, 2> intersected_subfaces = {75, 76};
@@ -89,7 +89,7 @@ struct HexAMRMesh {
   static constexpr double h1_elem_volume = h0_elem_volume / 8.0;
   // the volume of an element sampled at (0.0625, 0.0625, 1.0625)
   static constexpr double h2_elem_volume = h1_elem_volume / 8.0;
-  // the id of the subface intersected by a ray fired from (0.0625, 0.0625, -1.0) 
+  // the id of the subface intersected by a ray fired from (0.0625, 0.0625, -1.0)
   // along (0.0, 0.0, 1.0) (entering volume 1)
   static constexpr std::array<MeshID, 1> intersected_subfaces = {27};
   // valid segments along a line from (1.9375, 0.0625, -1.0) to (1.9375, 0.0625, 3.0)
@@ -127,9 +127,9 @@ TEMPLATE_TEST_CASE("Test libMesh AMR Mesh", "[libmesh][amr]",
     mesh->read(filename);
 
     // mesh->allow_renumbering(false) prevents libMesh from shuffling elements to different locations in
-    // the element array and changing element IDs (since element IDs in libMesh are 
-    // indices into the element array). This creates holes in the ID space when elements are 
-    // deleted (such as when mesh->contract() is called) to test the index -> ID mapping. 
+    // the element array and changing element IDs (since element IDs in libMesh are
+    // indices into the element array). This creates holes in the ID space when elements are
+    // deleted (such as when mesh->contract() is called) to test the index -> ID mapping.
     mesh->allow_renumbering(false);
     libMesh::MeshRefinement mesh_refinement((*mesh.get()));
 
@@ -218,7 +218,7 @@ TEMPLATE_TEST_CASE("Test libMesh AMR Mesh", "[libmesh][amr]",
       REQUIRE(enter_vol1.second == 6);
       REQUIRE(hit_primitives.size() > 0);
       for (const auto h : hit_primitives) {
-        REQUIRE(std::find(AMRMesh::intersected_subfaces.begin(), AMRMesh::intersected_subfaces.end(), h) 
+        REQUIRE(std::find(AMRMesh::intersected_subfaces.begin(), AMRMesh::intersected_subfaces.end(), h)
                 != AMRMesh::intersected_subfaces.end());
       }
       hit_primitives.clear();
@@ -232,7 +232,7 @@ TEMPLATE_TEST_CASE("Test libMesh AMR Mesh", "[libmesh][amr]",
       REQUIRE(exit_vol1.second == 6);
       REQUIRE(hit_primitives.size() > 0);
       for (const auto h : hit_primitives) {
-        REQUIRE(std::find(AMRMesh::intersected_subfaces.begin(), AMRMesh::intersected_subfaces.end(), h) 
+        REQUIRE(std::find(AMRMesh::intersected_subfaces.begin(), AMRMesh::intersected_subfaces.end(), h)
                 != AMRMesh::intersected_subfaces.end());
       }
 
@@ -300,7 +300,7 @@ TEMPLATE_TEST_CASE("Test libMesh AMR Mesh", "[libmesh][amr]",
   } // DYNAMIC_SECTION
 }
 
-TEMPLATE_TEST_CASE("Test AMR Mesh Random Walk", 
+TEMPLATE_TEST_CASE("Test AMR Mesh Random Walk",
                    "[walk_elements][libmesh][amr]",
                    TetAMRMesh,
                    HexAMRMesh)
