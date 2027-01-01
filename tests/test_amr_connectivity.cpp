@@ -28,20 +28,23 @@
 #include "xdg/xdg.h"
 #include "xdg/embree/ray_tracer.h"
 
+#include "util.h"
+#include "walk_elements.h"
+
 using namespace xdg;
 
 struct TetAMRMesh {
   static constexpr std::string_view filename = "amr_mesh_tet.exo";
-  static constexpr int num_elements_total = 6352; 
-  static constexpr int num_faces_vol1 = 768; 
-  static constexpr int num_faces_ipc = 1103; 
+  static constexpr int num_elements_total = 6352;
+  static constexpr int num_faces_vol1 = 768;
+  static constexpr int num_faces_ipc = 1103;
   // the volume of an element sampled at (0.25, 0.25, 0.25)
-  static constexpr double h0_elem_volume = 0.020833333; 
+  static constexpr double h0_elem_volume = 0.020833333;
   // the volume of an element sampled at (0.125, 0.125, 0.875)
   static constexpr double h1_elem_volume = h0_elem_volume / 8.0;
   // the volume of an element sampled at (0.0625, 0.0625, 1.0625)
   static constexpr double h2_elem_volume = h1_elem_volume / 8.0;
-  // the id of the subface intersected by a ray fired from (0.0625, 0.0625, -1.0) 
+  // the id of the subface intersected by a ray fired from (0.0625, 0.0625, -1.0)
   // along (0.0, 0.0, 1.0) (entering volume 1). This lands on an edge between
   // two triangular subfaces, hence there are two valid results.
   static constexpr std::array<MeshID, 2> intersected_subfaces = {75, 76};
@@ -86,7 +89,7 @@ struct HexAMRMesh {
   static constexpr double h1_elem_volume = h0_elem_volume / 8.0;
   // the volume of an element sampled at (0.0625, 0.0625, 1.0625)
   static constexpr double h2_elem_volume = h1_elem_volume / 8.0;
-  // the id of the subface intersected by a ray fired from (0.0625, 0.0625, -1.0) 
+  // the id of the subface intersected by a ray fired from (0.0625, 0.0625, -1.0)
   // along (0.0, 0.0, 1.0) (entering volume 1)
   static constexpr std::array<MeshID, 1> intersected_subfaces = {27};
   // valid segments along a line from (1.9375, 0.0625, -1.0) to (1.9375, 0.0625, 3.0)
@@ -124,9 +127,9 @@ TEMPLATE_TEST_CASE("Test libMesh AMR Mesh", "[libmesh][amr]",
     mesh->read(filename);
 
     // mesh->allow_renumbering(false) prevents libMesh from shuffling elements to different locations in
-    // the element array and changing element IDs (since element IDs in libMesh are 
-    // indices into the element array). This creates holes in the ID space when elements are 
-    // deleted (such as when mesh->contract() is called) to test the index -> ID mapping. 
+    // the element array and changing element IDs (since element IDs in libMesh are
+    // indices into the element array). This creates holes in the ID space when elements are
+    // deleted (such as when mesh->contract() is called) to test the index -> ID mapping.
     mesh->allow_renumbering(false);
     libMesh::MeshRefinement mesh_refinement((*mesh.get()));
 
@@ -215,7 +218,7 @@ TEMPLATE_TEST_CASE("Test libMesh AMR Mesh", "[libmesh][amr]",
       REQUIRE(enter_vol1.second == 6);
       REQUIRE(hit_primitives.size() > 0);
       for (const auto h : hit_primitives) {
-        REQUIRE(std::find(AMRMesh::intersected_subfaces.begin(), AMRMesh::intersected_subfaces.end(), h) 
+        REQUIRE(std::find(AMRMesh::intersected_subfaces.begin(), AMRMesh::intersected_subfaces.end(), h)
                 != AMRMesh::intersected_subfaces.end());
       }
       hit_primitives.clear();
@@ -229,7 +232,7 @@ TEMPLATE_TEST_CASE("Test libMesh AMR Mesh", "[libmesh][amr]",
       REQUIRE(exit_vol1.second == 6);
       REQUIRE(hit_primitives.size() > 0);
       for (const auto h : hit_primitives) {
-        REQUIRE(std::find(AMRMesh::intersected_subfaces.begin(), AMRMesh::intersected_subfaces.end(), h) 
+        REQUIRE(std::find(AMRMesh::intersected_subfaces.begin(), AMRMesh::intersected_subfaces.end(), h)
                 != AMRMesh::intersected_subfaces.end());
       }
 
@@ -294,5 +297,60 @@ TEMPLATE_TEST_CASE("Test libMesh AMR Mesh", "[libmesh][amr]",
         REQUIRE_THAT(results_bw_3[AMRMesh::valid_segments_3.size() - i - 1].second, Catch::Matchers::WithinAbs(AMRMesh::valid_segments_3[i], 1e-6));
       }
     }
+  } // DYNAMIC_SECTION
+}
+
+TEMPLATE_TEST_CASE("Test AMR Mesh Random Walk",
+                   "[walk_elements][libmesh][amr]",
+                   TetAMRMesh,
+                   HexAMRMesh)
+{
+  using AMRMesh = TestType;
+  std::string filename {AMRMesh::filename};
+
+  const libMesh::Point bottom_left = {0.0, 0.0, 1.0};
+  const libMesh::Point top_right = {2.0, 1.0, 2.0};
+
+  DYNAMIC_SECTION("Mesh: " << filename) {
+    auto mesh = std::make_unique<libMesh::Mesh>(*XDGConfig::config().libmesh_comm(), 3);
+    mesh->read(filename);
+
+    mesh->allow_renumbering(false);
+    libMesh::MeshRefinement mesh_refinement((*mesh.get()));
+
+    // Apply AMR to the mesh two times. There doesn't appear to be a way to store
+    // AMR connectivity in Exodus output, so we need to generate it here
+    for (int i = 0; i < 2; ++i) {
+      for (libMesh::Elem * elem : mesh->active_element_ptr_range()) {
+        const auto & va = elem->vertex_average();
+        bool refine = true;
+        for (int coord = 0; coord < 3; ++coord) {
+          refine &= va(coord) >= bottom_left(coord) && va(coord) < top_right(coord);
+        }
+        if (refine) {
+          elem->set_refinement_flag(libMesh::Elem::RefinementState::REFINE);
+        }
+      }
+
+      mesh_refinement.refine_and_coarsen_elements();
+      mesh_refinement.clean_refinement_flags();
+    }
+    mesh->prepare_for_use();
+
+    auto mesh_manager = std::make_shared<xdg::LibMeshManager>(mesh.get());
+    REQUIRE(mesh_manager->mesh_library() == MeshLibrary::LIBMESH);
+    mesh_manager->init();
+    mesh_manager->parse_metadata();
+    auto xdg = std::make_shared<xdg::XDG>(mesh_manager);
+    xdg->prepare_raytracer();
+
+    WalkElementsContext context;
+    context.xdg_ = xdg;
+    context.n_threads_ = 1;
+    context.n_particles_ = 9000;
+    context.mean_free_path_ = 1.0;
+    context.verbose_ = false;
+    context.quiet_ = true;
+    walk_elements(context);
   } // DYNAMIC_SECTION
 }
